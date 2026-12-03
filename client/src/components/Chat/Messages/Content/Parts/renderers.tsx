@@ -5,8 +5,8 @@ import type {
   MessagePartsMarkdownProps,
   MessagePartsFilePreviewProps,
 } from '~/hooks/Chat/contract';
+import FilePreviewBridge from '~/components/Documents/FilePreviewBridge';
 import MessageIcon from '~/components/Share/MessageIcon';
-import FilePreviewDialog from '../FilePreviewDialog';
 import { setAppPartRenderers } from './slots';
 import MarkdownLite from '../MarkdownLite';
 import Markdown from '../Markdown';
@@ -30,5 +30,5 @@ setAppPartRenderers({
     <MessageIcon message={agentMessage} agent={agent} />
   ),
   renderImage: (props: MessagePartsImageProps) => <Image {...props} />,
-  renderFilePreview: (props: MessagePartsFilePreviewProps) => <FilePreviewDialog {...props} />,
+  renderFilePreview: (props: MessagePartsFilePreviewProps) => <FilePreviewBridge {...props} />,
 });

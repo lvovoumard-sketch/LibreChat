@@ -98,14 +98,31 @@ PreviewPlaceholderRow.displayName = 'PreviewPlaceholderRow';
 const FileAttachment = memo(({ attachment }: { attachment: Partial<TAttachment> }) => {
   const [isVisible, setIsVisible] = useState(false);
   const file = attachment as TFile & TAttachmentMetadata;
-  const { useAttachmentDownload, useAttachmentPreview } = useFilesHost();
-  const handleDownload = useAttachmentDownload({
+  const {
+    useAttachmentDownload,
+    useAttachmentPreview,
+    useOpenDocument,
+    canPreviewDocument,
+  } = useFilesHost();
+  const openDocument = useOpenDocument();
+  const target = {
     href: attachment.filepath ?? '',
     filename: attachment.filename ?? '',
     fileId: file.file_id,
     user: file.user,
     source: file.source,
-  });
+    type: file.type,
+    bytes: file.bytes,
+  };
+  const handleDownload = useAttachmentDownload(target);
+  const previewable = canPreviewDocument(target.filename, target.type, target.source);
+  const handleClick = previewable
+    ? () =>
+        openDocument({
+          ...target,
+          fileId: target.fileId ?? target.filename,
+        })
+    : handleDownload;
   const extension = attachment.filename?.split('.').pop();
   /* Bridge the deferred-preview lifecycle: poll the backend for the
    * resolved record while the file is still pending. The hook is a
@@ -153,7 +170,7 @@ const FileAttachment = memo(({ attachment }: { attachment: Partial<TAttachment> 
     >
       <FileContainer
         file={attachment}
-        onClick={handleDownload}
+        onClick={handleClick}
         overrideType={extension}
         displayName={displayFilename(attachment.filename)}
         containerClassName="max-w-fit"

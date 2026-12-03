@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import type { SourceData } from '~/components/Web/SourceHovercard';
 import type { CitationProps } from './types';
 import { SourceHovercard, FaviconImage, getCleanDomain } from '~/components/Web/SourceHovercard';
-import FilePreviewDialog from '~/components/Chat/Messages/Content/FilePreviewDialog';
+import FilePreviewBridge from '~/components/Documents/FilePreviewBridge';
 import { CitationContext, useCitation, useCompositeCitations } from './Context';
 import { useLocalize } from '~/hooks';
 
@@ -274,7 +274,7 @@ export function CompositeCitation(props: CompositeCitationProps) {
         )}
       </SourceHovercard>
       {isFileType && fileId && (
-        <FilePreviewDialog
+        <FilePreviewBridge
           open={showPreview}
           onOpenChange={setShowPreview}
           fileName={fileName || currentSource.title || ''}
@@ -351,7 +351,7 @@ export function Citation(props: CitationComponentProps) {
         fileRelevance={fileRelevance}
       />
       {isFileType && fileId && (
-        <FilePreviewDialog
+        <FilePreviewBridge
           open={showPreview}
           onOpenChange={setShowPreview}
           fileName={fileName || refData.title || ''}

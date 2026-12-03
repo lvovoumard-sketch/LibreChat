@@ -21,7 +21,12 @@ export type AttachmentDownloadTarget = {
   fileId?: string;
   user?: string;
   source?: string;
+  type?: string;
+  bytes?: number;
 };
+
+/** A tool/MCP/user file the host can open in the Documents panel. */
+export type AttachmentDocumentTarget = AttachmentDownloadTarget;
 
 /** Deferred preview state for a code-execution file. */
 export type AttachmentPreview = {
@@ -55,6 +60,13 @@ export interface FilesHost {
   useAttachmentDownload?: (
     target: AttachmentDownloadTarget,
   ) => (event: MouseEvent<HTMLElement>) => void;
+  /**
+   * Opens a previewable attachment in the host Documents panel. Omitted, the row
+   * falls back to download on click.
+   */
+  useOpenDocument?: () => (target: AttachmentDocumentTarget) => void;
+  /** True when the host can preview this filename/MIME in the Documents panel. */
+  canPreviewDocument?: (filename: string, type?: string, source?: string) => boolean;
   /** A hook a message-attachment row calls once per render. Omitted, pending and failed records still show. */
   useAttachmentPreview?: (attachment: TAttachment | undefined) => AttachmentPreview;
   /** A hook a retrieval card calls once per render. Omitted, parsed names are not matched to stored files. */
@@ -82,6 +94,8 @@ type ReadyFilesHost = FilesHost & {
   useKnownFiles: NonNullable<FilesHost['useKnownFiles']>;
   classifyAttachment: NonNullable<FilesHost['classifyAttachment']>;
   renderAttachmentArtifact: NonNullable<FilesHost['renderAttachmentArtifact']>;
+  useOpenDocument: NonNullable<FilesHost['useOpenDocument']>;
+  canPreviewDocument: NonNullable<FilesHost['canPreviewDocument']>;
 };
 
 /** Without a host, attachments still render; a provider-stored file just carries no mark. */
@@ -97,21 +111,13 @@ const fallbackHost: ReadyFilesHost = {
       }),
   getPreviewUrl: () => undefined,
   useAttachmentDownload: () => () => undefined,
+  useOpenDocument: () => () => undefined,
+  canPreviewDocument: () => false,
   useAttachmentPreview: attachmentPreview,
   useKnownFiles: () => [],
   classifyAttachment: () => null,
   renderAttachmentArtifact: () => null,
 };
-
-function isReadyFilesHost(host: FilesHost): host is ReadyFilesHost {
-  return (
-    host.useAttachmentDownload != null &&
-    host.useAttachmentPreview != null &&
-    host.useKnownFiles != null &&
-    host.classifyAttachment != null &&
-    host.renderAttachmentArtifact != null
-  );
-}
 
 const FilesHostContext = createContext<FilesHost>(fallbackHost);
 
@@ -133,14 +139,13 @@ export function FilesHostProvider({
  */
 export function useFilesHost(): ReadyFilesHost {
   const host = useContext(FilesHostContext);
-  if (isReadyFilesHost(host)) {
-    return host;
-  }
   return {
     renderEndpointIcon: host.renderEndpointIcon,
     useDeleteFile: host.useDeleteFile,
     getPreviewUrl: host.getPreviewUrl,
     useAttachmentDownload: host.useAttachmentDownload ?? fallbackHost.useAttachmentDownload,
+    useOpenDocument: host.useOpenDocument ?? fallbackHost.useOpenDocument,
+    canPreviewDocument: host.canPreviewDocument ?? fallbackHost.canPreviewDocument,
     useAttachmentPreview: host.useAttachmentPreview ?? fallbackHost.useAttachmentPreview,
     useKnownFiles: host.useKnownFiles ?? fallbackHost.useKnownFiles,
     classifyAttachment: host.classifyAttachment ?? fallbackHost.classifyAttachment,

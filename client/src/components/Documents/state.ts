@@ -1,0 +1,22 @@
+import { atom } from 'jotai';
+
+/** A conversation file opened in the Documents side panel. */
+export type SelectedDocument = {
+  fileId: string;
+  filename: string;
+  userId?: string;
+  type?: string;
+  source?: string;
+  bytes?: number;
+  /** Code-execution / remote download path when there is no owned file_id route. */
+  href?: string;
+  shareId?: string;
+  deliveryPath?: string;
+};
+
+export const documentsPanelOpenAtom = atom(false);
+
+export const selectedDocumentAtom = atom<SelectedDocument | null>(null);
+
+/** Max bytes loaded into a viewer (Pi 5 / Docker memory). Larger files get download-only. */
+export const DOCUMENT_PREVIEW_MAX_BYTES = 25 * 1024 * 1024;

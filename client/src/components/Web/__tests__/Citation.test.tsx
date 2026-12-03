@@ -37,7 +37,7 @@ jest.mock('~/hooks', () => ({
     },
 }));
 
-jest.mock('~/components/Chat/Messages/Content/FilePreviewDialog', () => ({
+jest.mock('~/components/Documents/FilePreviewBridge', () => ({
   __esModule: true,
   default: ({
     open,

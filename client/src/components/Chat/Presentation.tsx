@@ -18,6 +18,10 @@ import useArtifactsRegistryLifetime from '~/hooks/Artifacts/useArtifactsRegistry
 import { MessageSurfaceContext } from '~/components/Chat/Messages/ui/surface';
 import DragDropWrapper from '~/components/Chat/Input/Files/DragDropWrapper';
 import UndockedArtifacts from '~/components/Artifacts/UndockedArtifacts';
+import {
+  documentsPanelOpenAtom,
+  selectedDocumentAtom,
+} from '~/components/Documents/state';
 import { appSideChatHost } from '~/Providers/SideChatHostContext';
 import { artifactsUndocked } from '~/components/Artifacts/state';
 import { EditorProvider, ArtifactsProvider } from '~/Providers';
@@ -30,6 +34,7 @@ import { migrateStoredFileDeletions } from '~/utils';
 import store from '~/store';
 
 const Artifacts = lazyWithRecovery(() => import('~/components/Artifacts/Artifacts'));
+const DocumentsPanel = lazyWithRecovery(() => import('~/components/Documents/DocumentsPanel'));
 /** The panel draws message rows, so the app's message hosts load with it. */
 const SubagentThreadPanel = lazyWithRecovery(() =>
   Promise.all([
@@ -67,6 +72,14 @@ export default function Presentation({
   const conversationAgentId = useRecoilValue(store.conversationAgentIdByIndex(0));
   const isSubmitting = useIsSubmitting(0);
   const isUndocked = useAtomValue(artifactsUndocked);
+  const documentsOpen = useAtomValue(documentsPanelOpenAtom);
+  const selectedDocument = useAtomValue(selectedDocumentAtom);
+  const setDocumentsOpen = useSetAtom(documentsPanelOpenAtom);
+  const setSelectedDocument = useSetAtom(selectedDocumentAtom);
+  const closeDocuments = useCallback(() => {
+    setDocumentsOpen(false);
+    setSelectedDocument(null);
+  }, [setDocumentsOpen, setSelectedDocument]);
   const selectedSubagent = useAtomValue(activeSubagentPanel);
   const setSelectedSubagent = useSetAtom(activeSubagentPanel);
   const resetSelectedSubagent = useCallback(() => setSelectedSubagent(null), [setSelectedSubagent]);
@@ -103,8 +116,9 @@ export default function Presentation({
       setSelectedSubagent((current) => (current?.durable == null ? null : current));
       /** A side chat sits beside the conversation it was opened from, and leaves with it. */
       setSideChat(null);
+      closeDocuments();
     }
-  }, [conversationId, setSelectedSubagent, setSideChat]);
+  }, [closeDocuments, conversationId, setSelectedSubagent, setSideChat]);
 
   useEffect(() => () => setSideChat(null), [setSideChat]);
 
@@ -117,8 +131,9 @@ export default function Presentation({
     if (selectedSubagent != null) {
       withdrawSideChatRequest(null);
       setSideChat(null);
+      closeDocuments();
     }
-  }, [selectedSubagent, setSideChat, withdrawSideChatRequest]);
+  }, [closeDocuments, selectedSubagent, setSideChat, withdrawSideChatRequest]);
 
   const { data: startupConfig, isSuccess: hasStartupConfig } = useGetStartupConfig();
 
@@ -156,11 +171,40 @@ export default function Presentation({
       return;
     }
     setSelectedSubagent(null);
+    closeDocuments();
     if (!undocked.current) {
       resetCurrentArtifactId();
       setArtifactsVisible(false);
     }
-  }, [sideChatId, setSelectedSubagent, resetCurrentArtifactId, setArtifactsVisible]);
+  }, [
+    closeDocuments,
+    sideChatId,
+    setSelectedSubagent,
+    resetCurrentArtifactId,
+    setArtifactsVisible,
+  ]);
+
+  /** Documents take the slot when opened; clear them if an artifact claims it. */
+  useEffect(() => {
+    if (
+      artifactsVisibility === true &&
+      currentArtifactId != null &&
+      Object.keys(artifacts ?? {}).length > 0
+    ) {
+      closeDocuments();
+    }
+  }, [artifacts, artifactsVisibility, closeDocuments, currentArtifactId]);
+
+  const documentsElement = useMemo(() => {
+    if (documentsOpen && selectedDocument != null) {
+      return (
+        <Suspense fallback={null}>
+          <DocumentsPanel />
+        </Suspense>
+      );
+    }
+    return null;
+  }, [documentsOpen, selectedDocument]);
 
   const artifactsElement = useMemo(() => {
     if (
@@ -246,8 +290,13 @@ export default function Presentation({
   }, [closeSideChat, isSideChatSubmitting, sideChat, takeSideChatDraft, takeSideChatText]);
 
   /* Undocked, the pane renders into its own window: the side panel gives its
-   * width back to the conversation instead of holding an empty column. */
-  const panelElement = (isUndocked ? null : artifactsElement) ?? subagentElement ?? sideChatElement;
+   * width back to the conversation instead of holding an empty column.
+   * Documents share the same right slot (last asked wins via open/evict effects). */
+  const panelElement =
+    documentsElement ??
+    (isUndocked ? null : artifactsElement) ??
+    subagentElement ??
+    sideChatElement;
 
   /* COVERSEAL: cs-bg-transparent — stock used opaque bg-surface-canvas and hid the page photo. */
   return (

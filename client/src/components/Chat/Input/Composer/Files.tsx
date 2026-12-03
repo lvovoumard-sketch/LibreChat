@@ -1,15 +1,16 @@
 import { memo, useRef, useMemo, useState, useEffect } from 'react';
 import { Eye, Search } from 'lucide-react';
-import { getPreviewKind } from '@librechat/chat';
 import { apiBaseUrl } from 'librechat-data-provider';
 import { Button, IconButton, Spinner, useToastContext } from '@librechat/client';
 import { FilePreview, getFileType, DialogImage } from '@librechat/chat/components';
 import type { TFile } from 'librechat-data-provider';
 import type { TranslationKeys } from '~/hooks';
-import FilePreviewDialog, {
+import {
   formatBytes,
   getDisplayType,
 } from '~/components/Chat/Messages/Content/FilePreviewDialog';
+import FilePreviewBridge from '~/components/Documents/FilePreviewBridge';
+import { canPreviewDocument } from '~/components/Documents/kinds';
 import { useGetFiles, useFilePreviewBlob } from '~/data-provider';
 import { useLocalize, useOnline, useAuthContext } from '~/hooks';
 import { toAbsoluteFilePath, triggerDownload } from '~/utils';
@@ -32,14 +33,13 @@ const isDocument = (file: TFile) =>
   file.type?.startsWith('audio/') !== true &&
   file.type?.startsWith('video/') !== true;
 
-/** What a card's preview button opens, if anything: images in the message
- *  image viewer, PDFs in the message file preview. */
-function previewOf(file: TFile): 'image' | 'pdf' | null {
+/** What a card's preview button opens: images in DialogImage, other files in Documents. */
+function previewOf(file: TFile): 'image' | 'document' | null {
   if (isImage(file)) {
     return 'image';
   }
-  return getPreviewKind(file.filename ?? '', file.type ?? undefined, file.source) === 'pdf'
-    ? 'pdf'
+  return canPreviewDocument(file.filename ?? '', file.type ?? undefined, file.source)
+    ? 'document'
     : null;
 }
 
@@ -349,8 +349,8 @@ export default function FileGrid({
           }
         }}
       />
-      <FilePreviewDialog
-        open={previewKind === 'pdf'}
+      <FilePreviewBridge
+        open={previewKind === 'document'}
         onOpenChange={closePreview}
         fileName={previewing?.filename ?? ''}
         fileId={previewing?.file_id}
@@ -359,7 +359,6 @@ export default function FileGrid({
         fileSource={previewing?.source}
         fileSize={previewing?.bytes}
         deliveryPath={previewing?.llmDeliveryPath}
-        triggerRef={previewTriggerRef}
       />
     </>
   );

@@ -170,7 +170,8 @@ html:not(.dark):not(.high-contrast) {
   --cs-glass-highlight: rgba(255, 255, 255, 0.7);
   --cs-glass-shadow: rgba(29, 29, 27, 0.1);
   --cs-glass-tint: rgba(127, 53, 26, 0.12);
-  --cs-message-panel: rgba(251, 249, 247, 0.9);
+  /* Soft glass for sticky message chrome only — not a full-column veil. */
+  --cs-message-panel: rgba(251, 249, 247, 0.55);
 }
 
 html.dark:not(.high-contrast) {
@@ -310,7 +311,8 @@ html.dark:not(.high-contrast) {
   --cs-glass-highlight: rgba(251, 249, 247, 0.14);
   --cs-glass-shadow: rgba(0, 0, 0, 0.4);
   --cs-glass-tint: rgba(127, 53, 26, 0.34);
-  --cs-message-panel: rgba(29, 29, 27, 0.9);
+  /* Soft glass for sticky message chrome only — not a full-column veil. */
+  --cs-message-panel: rgba(29, 29, 27, 0.45);
 }
 
 /* COVERSEAL: DA — titles only. .split-parent is the welcome title. Code inside a title stays mono. */
@@ -396,11 +398,13 @@ html:not(.high-contrast) [data-chat-pane] .sticky.bg-surface-canvas {
   backdrop-filter: blur(20px) saturate(160%);
 }
 
-/* COVERSEAL: fond d'écran. Message text gets its own panel; the welcome screen does not. */
+/* COVERSEAL: fond d'écran. The message column stays clear so the photo shows
+   after the first reply (landing was already transparent). Sticky headers keep
+   --cs-message-panel glass; bubbles keep their own surfaces. */
 html:not(.high-contrast) [data-chat-pane] .scrollbar-gutter-stable {
-  background-color: var(--cs-message-panel);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 html:not(.high-contrast) :is(
@@ -488,7 +492,7 @@ html:not(.high-contrast) :is(
   }
 
   html:not(.high-contrast) [data-chat-pane] .scrollbar-gutter-stable {
-    background-color: rgb(var(--page-canvas));
+    background-color: transparent;
   }
 }
 
@@ -514,8 +518,30 @@ html:not(.high-contrast) :is(
   }
 
   html:not(.high-contrast) [data-chat-pane] .scrollbar-gutter-stable {
-    background-color: rgb(var(--page-canvas));
+    background-color: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+
+  /* Reduced transparency: sticky chrome may solidify; keep the column clear. */
+  html:not(.high-contrast) [data-chat-pane] .sticky.bg-surface-canvas {
+    background-color: rgb(var(--page-canvas));
+  }
+}
+
+/* COVERSEAL: Documents panel chrome — liquid glass over the page photo. */
+html:not(.high-contrast) .cs-documents-panel,
+html:not(.high-contrast) .cs-documents-panel .bg-surface-primary-alt {
+  background-color: var(--cs-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
+html:not(.high-contrast) .cs-docx-host .cs-docx-preview {
+  background: transparent;
+}
+
+html:not(.high-contrast) .cs-docx-host section.docx {
+  background: transparent !important;
+  box-shadow: none !important;
 }

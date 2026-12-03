@@ -1,8 +1,13 @@
 import { useMemo } from 'react';
+import { useSetAtom } from 'jotai';
 import { ChatSurfaceProvider } from '@librechat/chat/react';
 import { useRecoilCallback, useRecoilValue, useResetRecoilState, useSetRecoilState } from 'recoil';
 import type { ChatSurface } from '@librechat/chat/react';
 import type { ReactNode } from 'react';
+import {
+  documentsPanelOpenAtom,
+  selectedDocumentAtom,
+} from '~/components/Documents/state';
 import useComposerBindings from '~/hooks/Input/useComposerBindings';
 import store from '~/store';
 
@@ -18,6 +23,8 @@ export default function AppChatSurface({ children }: { children: ReactNode }) {
   const composerBindings = useComposerBindings();
   const setArtifactsVisible = useSetRecoilState(store.artifactsVisibility);
   const resetCurrentArtifactId = useResetRecoilState(store.currentArtifactId);
+  const setDocumentsOpen = useSetAtom(documentsPanelOpenAtom);
+  const setSelectedDocument = useSetAtom(selectedDocumentAtom);
   const handOffComposerText = useRecoilCallback(
     ({ set }) =>
       (conversationId: string, text: string) =>
@@ -31,10 +38,12 @@ export default function AppChatSurface({ children }: { children: ReactNode }) {
       maximizeChatSpace,
       showScrollButton,
       composerBindings,
-      /** The artifacts panel and the subagent panel share one slot. */
+      /** The right slot is shared: artifacts, documents, subagent, side chat. */
       claimForeground: () => {
         resetCurrentArtifactId();
         setArtifactsVisible(false);
+        setDocumentsOpen(false);
+        setSelectedDocument(null);
       },
       handOffComposerText,
     }),
@@ -45,6 +54,8 @@ export default function AppChatSurface({ children }: { children: ReactNode }) {
       maximizeChatSpace,
       resetCurrentArtifactId,
       setArtifactsVisible,
+      setDocumentsOpen,
+      setSelectedDocument,
       showScrollButton,
     ],
   );

@@ -299,6 +299,7 @@ export type {
   AttachmentPreview,
   AttachmentArtifact,
   AttachmentDownloadTarget,
+  AttachmentDocumentTarget,
 } from './react/files';
 export { default as useReducedMotion } from './react/motion';
 export { default as useElementSize, useElementSizeSelect } from './react/size';

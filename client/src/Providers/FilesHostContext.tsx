@@ -1,9 +1,11 @@
+import { useRecoilValue } from 'recoil';
 import type {
   FilesHost,
   FileDeleteScope,
   KnownFilesQuery,
   AttachmentPreview,
   AttachmentDownloadTarget,
+  AttachmentDocumentTarget,
 } from '@librechat/chat/react';
 import type { TAttachment, TFile } from 'librechat-data-provider';
 import {
@@ -11,11 +13,15 @@ import {
   renderAttachmentArtifact,
 } from '~/components/Chat/Messages/Content/Parts/attachmentHost';
 import { useAttachmentLink } from '~/components/Chat/Messages/Content/Parts/LogLink';
+import { canPreviewDocument } from '~/components/Documents/kinds';
+import useOpenDocument from '~/components/Documents/useOpenDocument';
 import useAttachmentPreviewSync from '~/hooks/Files/useAttachmentPreviewSync';
 import { useDeleteFilesMutation, useGetFiles } from '~/data-provider';
 import { MinimalIcon } from '~/components/Endpoints';
 import { logger, getCachedPreview } from '~/utils';
 import { useFileDeletion } from '~/hooks/Files';
+import { useShareContext } from '~/Providers';
+import store from '~/store';
 
 /** Deletes one file from the surface the scope names, as the attachment row always did. */
 export function useDeleteFile({
@@ -76,6 +82,27 @@ function useKnownFiles({ enabled, fileIds }: KnownFilesQuery): TFile[] {
   return data;
 }
 
+function useHostOpenDocument() {
+  const openDocument = useOpenDocument();
+  const user = useRecoilValue(store.user);
+  const { shareId } = useShareContext();
+  return (target: AttachmentDocumentTarget) => {
+    if (!target.fileId && !target.href) {
+      return;
+    }
+    openDocument({
+      fileId: target.fileId ?? target.filename,
+      filename: target.filename,
+      userId: target.user ?? user?.id,
+      type: target.type,
+      source: target.source,
+      bytes: target.bytes,
+      href: target.href,
+      shareId: shareId || undefined,
+    });
+  };
+}
+
 /** The app's capabilities for the attachment components in `@librechat/chat`. */
 export const appFilesHost: FilesHost = {
   renderEndpointIcon: (endpoint) => (
@@ -84,6 +111,8 @@ export const appFilesHost: FilesHost = {
   useDeleteFile,
   getPreviewUrl: getCachedPreview,
   useAttachmentDownload,
+  useOpenDocument: useHostOpenDocument,
+  canPreviewDocument,
   useAttachmentPreview,
   useKnownFiles,
   classifyAttachment,

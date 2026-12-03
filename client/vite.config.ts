@@ -351,6 +351,24 @@ export default defineConfig(({ command }) => ({
                   if (normalizedId.includes('@codesandbox/sandpack')) {
                     return 'sandpack';
                   }
+                  if (
+                    normalizedId.includes('pdfjs-dist') ||
+                    normalizedId.includes('/pdf.js/')
+                  ) {
+                    return 'pdfjs';
+                  }
+                  if (
+                    normalizedId.includes('/xlsx/') ||
+                    normalizedId.includes('/xlsx-js-style/')
+                  ) {
+                    return 'xlsx';
+                  }
+                  if (
+                    normalizedId.includes('docx-preview') ||
+                    normalizedId.includes('/mammoth/')
+                  ) {
+                    return 'docx';
+                  }
                   if (normalizedId.includes('react-vtree')) {
                     return 'react-vtree';
                   }
