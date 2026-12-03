@@ -250,7 +250,8 @@ export default function Presentation({
   const panelElement = (isUndocked ? null : artifactsElement) ?? subagentElement ?? sideChatElement;
 
   return (
-    <DragDropWrapper className="bg-surface-canvas relative flex w-full grow overflow-hidden">
+    {/* COVERSEAL: cs-bg-transparent — stock used opaque bg-surface-canvas and hid the page photo. */}
+    <DragDropWrapper className="cs-bg-transparent relative flex w-full grow overflow-hidden">
       <AppChatSurface>
         {/* The editor buffer belongs to the pane's session, not to the window
             it happens to be in: hoisted, an undock keeps unsaved edits. */}
@@ -264,7 +265,9 @@ export default function Presentation({
               {/* A size container: the composer caps its width against this column
                   (`cqw`), so it keeps clear of the edges when the sidebar or a side panel
                   narrows the column, which a viewport unit cannot see. */}
-              <main className="@container flex h-full flex-col overflow-y-auto" role="main">
+              <main className="cs-bg-transparent @container flex h-full flex-col overflow-y-auto" role="main">
+                {/* Sticky activity headers still ask for a canvas surface; theme CSS
+                    maps that token to message glass so the photo is not bricked over. */}
                 <MessageSurfaceContext.Provider value="bg-surface-canvas">
                   {children}
                 </MessageSurfaceContext.Provider>

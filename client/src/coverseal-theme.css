@@ -377,6 +377,25 @@ html.dark:not(.high-contrast) body::before {
     url('/assets/bg/coverseal-bg-dark.webp');
 }
 
+/* COVERSEAL: fond d'écran. Layout shells stay clear so the fixed photo shows through.
+   Surfaces that need paint (sidebar, menus, composer, message panel) keep glass below.
+   Do not blanket !important — beat Tailwind utilities by equal or higher specificity. */
+html:not(.high-contrast) :is(#root, #loading-container, .cs-bg-transparent) {
+  background-color: transparent;
+}
+
+/* Stock full-bleed fill: Presentation, composer band, Search, Marketplace. */
+html:not(.high-contrast) .bg-surface-canvas {
+  background-color: transparent;
+}
+
+/* Sticky activity headers reuse the canvas token; give them the message glass instead. */
+html:not(.high-contrast) [data-chat-pane] .sticky.bg-surface-canvas {
+  background-color: var(--cs-message-panel);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+}
+
 /* COVERSEAL: fond d'écran. Message text gets its own panel; the welcome screen does not. */
 html:not(.high-contrast) [data-chat-pane] .scrollbar-gutter-stable {
   background-color: var(--cs-message-panel);
