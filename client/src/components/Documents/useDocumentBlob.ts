@@ -25,7 +25,15 @@ const emptyState = (kind: DocumentBlobState['kind']): DocumentBlobState => ({
   kind,
 });
 
-async function fetchDocumentBlob(doc: SelectedDocument): Promise<Blob> {
+async function fetchDocumentBlob(
+  doc: SelectedDocument,
+  kind: ReturnType<typeof getDocumentViewerKind>,
+): Promise<Blob> {
+  /* PPTX: server LibreOffice → PDF bytes (same ACL as /preview). */
+  if (kind === 'pptx') {
+    const response = await dataService.getFileConvertedPdf(doc.fileId);
+    return response.data;
+  }
   if (doc.shareId) {
     const response = await dataService.getSharedFileDownload(doc.shareId, doc.fileId);
     return response.data;
@@ -69,7 +77,7 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
 
     const load = async () => {
       try {
-        const raw = await fetchDocumentBlob(doc);
+        const raw = await fetchDocumentBlob(doc, kind);
         if (cancelled) {
           return;
         }
@@ -124,7 +132,23 @@ export function useDocumentDownload(doc: SelectedDocument | null) {
     if (doc == null) {
       return null as string | null;
     }
-    const blob = await fetchDocumentBlob(doc);
+    /* Download always prefers the original file, not a converted PDF. */
+    const kind = getDocumentViewerKind(doc.filename, doc.type, doc.source);
+    const blob =
+      kind === 'pptx'
+        ? await (async () => {
+            if (doc.shareId) {
+              return (await dataService.getSharedFileDownload(doc.shareId, doc.fileId)).data;
+            }
+            if (doc.userId) {
+              return (await dataService.getFileDownload(doc.userId, doc.fileId)).data;
+            }
+            if (doc.href) {
+              return (await dataService.getCodeOutputDownload(doc.href)).data;
+            }
+            throw new Error('No download route for document');
+          })()
+        : await fetchDocumentBlob(doc, kind);
     return URL.createObjectURL(blob);
   }, [doc]);
 }

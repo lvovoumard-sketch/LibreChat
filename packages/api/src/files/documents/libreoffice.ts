@@ -15,9 +15,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
  * The trade-off is the LibreOffice binary on the server (~250-350 MB disk,
  * ~2-3 s cold-start per first conversion in a process).
  *
- * Native LibreOffice previews are temporarily unavailable. The legacy
- * `OFFICE_PREVIEW_LIBREOFFICE` setting is still parsed for compatibility,
- * but cannot enable conversion. Its historical values were:
+ * Conversion is available when `soffice` / `libreoffice` is on `$PATH`.
+ * The Documents panel always converts PPTX via `convertOfficeToPdf` and
+ * serves PDF bytes (bundled pdf.js on the client — no CDN).
+ *
+ * The Sandpack HTML embed path (`tryLibreOfficePreview`) is still gated
+ * by `OFFICE_PREVIEW_LIBREOFFICE`:
  *   - Truthy (`true`, `1`, `yes`): all formats use LibreOffice
  *   - Falsy (`false`, `0`, `no`, empty, unset): no formats — fall through
  *   - Comma-separated list (`pptx`, `pptx,docx`): only those formats
@@ -70,7 +73,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
  */
 type LibreOfficeFormatEnablement = 'all' | ReadonlySet<string> | null;
 
-const IN_PROCESS_LIBREOFFICE_DISABLED: boolean = true;
+/** Kill-switch for emergency disable without removing soffice from PATH. */
+const IN_PROCESS_LIBREOFFICE_DISABLED: boolean = false;
 
 function parseLibreOfficeEnablement(value: string | undefined): LibreOfficeFormatEnablement {
   if (value == null) {

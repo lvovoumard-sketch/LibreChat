@@ -42,3 +42,9 @@ export * from './access';
 
 export { SpreadsheetBusyError } from './upload/errors';
 export { SpreadsheetLimitError } from './documents/workbook';
+export {
+  convertOfficeToPdf,
+  LibreOfficeUnavailableError,
+  LibreOfficeConversionError,
+  MAX_LIBREOFFICE_PDF_BYTES,
+} from './documents/libreoffice';

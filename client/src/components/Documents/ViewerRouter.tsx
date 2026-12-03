@@ -51,6 +51,7 @@ export default function ViewerRouter({
     case 'csv':
       return <CsvViewer text={state.text ?? ''} />;
     case 'pdf':
+    case 'pptx':
       return state.blob ? (
         <Suspense fallback={<ViewerFallback />}>
           <PdfViewer blob={state.blob} />

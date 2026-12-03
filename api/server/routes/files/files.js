@@ -24,6 +24,7 @@ const {
   resolveAssistantToolPermissions,
   resolveDownloadPath,
   pipeToResponse,
+  convertOfficeToPdf,
 } = require('@librechat/api');
 const {
   isUUID,
@@ -529,6 +530,132 @@ router.get('/:file_id/preview', fileAccess, async (req, res) => {
     return res
       .status(500)
       .json({ error: 'Internal Server Error', message: 'Failed to fetch preview status' });
+  }
+});
+
+const DOCUMENT_PDF_CONVERT_MAX_BYTES = 25 * 1024 * 1024;
+const PPTX_CONVERT_EXTENSIONS = new Set(['pptx', 'ppt', 'odp']);
+
+function officeExtensionFromFile(file) {
+  const name = typeof file?.filename === 'string' ? file.filename.toLowerCase() : '';
+  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
+  if (PPTX_CONVERT_EXTENSIONS.has(ext)) {
+    return ext;
+  }
+  const type = typeof file?.type === 'string' ? file.type.toLowerCase() : '';
+  if (
+    type.includes('presentationml.presentation') ||
+    type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  ) {
+    return 'pptx';
+  }
+  if (type.includes('ms-powerpoint') || type.includes('presentation')) {
+    return type.includes('openxml') ? 'pptx' : 'ppt';
+  }
+  return null;
+}
+
+async function bufferFromReadable(stream) {
+  const chunks = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
+async function loadAuthorizedFileBuffer(req, res, file) {
+  if (file.source === FileSources.text) {
+    const error = new Error('Text-source files cannot be converted to PDF');
+    error.status = 415;
+    throw error;
+  }
+
+  if (checkOpenAIStorage(file.source) && !file.model) {
+    const error = new Error('The model used when creating this file is not available');
+    error.status = 400;
+    throw error;
+  }
+
+  const { getDownloadStream } = getStrategyFunctions(file.source);
+  if (!getDownloadStream) {
+    const error = new Error('Download not implemented for this file source');
+    error.status = 501;
+    throw error;
+  }
+
+  if (checkOpenAIStorage(file.source)) {
+    req.body = { model: file.model };
+    const endpointMap = {
+      [FileSources.openai]: EModelEndpoint.assistants,
+      [FileSources.azure]: EModelEndpoint.azureAssistants,
+    };
+    const { openai } = await getOpenAIClient({
+      req,
+      res,
+      overrideEndpoint: endpointMap[file.source],
+    });
+    const passThrough = await getDownloadStream(file.file_id, openai);
+    const stream =
+      passThrough.body && typeof passThrough.body.getReader === 'function'
+        ? Readable.fromWeb(passThrough.body)
+        : passThrough.body;
+    return bufferFromReadable(stream);
+  }
+
+  const fileStream = await getDownloadStream(req, resolveDownloadPath(file));
+  return bufferFromReadable(fileStream);
+}
+
+/**
+ * Convert an authorized PPTX/PPT/ODP file to PDF via LibreOffice for the
+ * Documents panel (client renders with bundled pdf.js — no CDN).
+ *
+ * @route GET /files/:file_id/converted-pdf
+ */
+router.get('/:file_id/converted-pdf', fileAccess, async (req, res) => {
+  try {
+    const file = req.fileAccess.file;
+    const extensionHint = officeExtensionFromFile(file);
+    if (!extensionHint) {
+      return res.status(415).send('File type is not convertible to PDF');
+    }
+
+    if (typeof file.bytes === 'number' && file.bytes > DOCUMENT_PDF_CONVERT_MAX_BYTES) {
+      return res.status(413).send('File too large to convert');
+    }
+
+    const input = await loadAuthorizedFileBuffer(req, res, file);
+    if (input.length > DOCUMENT_PDF_CONVERT_MAX_BYTES) {
+      return res.status(413).send('File too large to convert');
+    }
+
+    const pdf = await convertOfficeToPdf(input, extensionHint);
+    const pdfName = cleanFileName(
+      (file.filename || 'preview').replace(/\.[^.]+$/i, '') + '.pdf',
+    );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', getContentDisposition(pdfName));
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return res.send(pdf);
+  } catch (error) {
+    const name = error?.name;
+    if (name === 'LibreOfficeUnavailableError') {
+      logger.warn(
+        `[/files/:file_id/converted-pdf] LibreOffice unavailable for ${req.params.file_id}: ${error.message}`,
+      );
+      return res.status(503).send('LibreOffice conversion unavailable');
+    }
+    if (name === 'LibreOfficeConversionError') {
+      logger.warn(
+        `[/files/:file_id/converted-pdf] Conversion failed for ${req.params.file_id}: ${error.message}`,
+      );
+      return res.status(422).send('Conversion failed');
+    }
+    if (error?.status) {
+      return res.status(error.status).send(error.message || 'Conversion failed');
+    }
+    logger.error('[/files/:file_id/converted-pdf] Error converting file:', error);
+    return res.status(500).send('Error converting file');
   }
 });
 

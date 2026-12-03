@@ -1223,6 +1223,16 @@ export const getFileDownload = async (userId: string, file_id: string): Promise<
   });
 };
 
+/** LibreOffice-converted PDF bytes for Documents PPTX preview. */
+export const getFileConvertedPdf = async (file_id: string): Promise<AxiosResponse> => {
+  return request.getResponse(endpoints.fileConvertedPdf(file_id), {
+    responseType: 'blob',
+    headers: {
+      Accept: 'application/pdf',
+    },
+  });
+};
+
 export const getFileDownloadURL = async (
   userId: string,
   file_id: string,

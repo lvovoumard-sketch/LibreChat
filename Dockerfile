@@ -7,6 +7,11 @@ RUN apk upgrade --no-cache
 RUN apk add --no-cache bash jemalloc
 RUN apk add --no-cache python3 py3-pip uv
 
+# Optional LibreOffice for Documents PPTX→PDF (~250–350 MB). Off by default (Pi memory).
+# docker build --build-arg INSTALL_LIBREOFFICE=1 ...
+ARG INSTALL_LIBREOFFICE=0
+RUN if [ "$INSTALL_LIBREOFFICE" = "1" ]; then apk add --no-cache libreoffice; fi
+
 # Set environment variable to use jemalloc
 ENV LD_PRELOAD=/usr/lib/libjemalloc.so.2
 # Disable dependency installation analytics before any npm lifecycle scripts run.

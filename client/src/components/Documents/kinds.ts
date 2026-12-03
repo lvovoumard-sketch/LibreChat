@@ -13,6 +13,7 @@ export type DocumentViewerKind =
   | 'csv'
   | 'xlsx'
   | 'docx'
+  | 'pptx'
   | false;
 
 const IMAGE_EXTENSIONS = new Set([
@@ -34,6 +35,8 @@ const CSV_EXTENSIONS = new Set(['csv', 'tsv']);
 const XLSX_EXTENSIONS = new Set(['xlsx', 'xls', 'xlsm']);
 
 const DOCX_EXTENSIONS = new Set(['docx']);
+
+const PPTX_EXTENSIONS = new Set(['pptx', 'ppt', 'odp']);
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -87,6 +90,13 @@ function kindByMime(mime?: string): DocumentViewerKind {
   ) {
     return 'docx';
   }
+  if (
+    lower.includes('presentationml') ||
+    lower === 'application/vnd.ms-powerpoint' ||
+    lower === 'application/vnd.oasis.opendocument.presentation'
+  ) {
+    return 'pptx';
+  }
   if (lower.includes('csv') || lower === 'text/tab-separated-values') {
     return 'csv';
   }
@@ -125,6 +135,9 @@ function kindByExtension(filename: string): DocumentViewerKind {
   }
   if (DOCX_EXTENSIONS.has(extension)) {
     return 'docx';
+  }
+  if (PPTX_EXTENSIONS.has(extension)) {
+    return 'pptx';
   }
   if (TEXT_EXTENSIONS.has(extension)) {
     return 'text';
@@ -166,6 +179,9 @@ export function mimeForKind(kind: DocumentViewerKind, fallback?: string): string
       return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     case 'docx':
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'pptx':
+      /* Server returns LibreOffice PDF bytes for the Documents viewer. */
+      return 'application/pdf';
     case 'text':
       return fallback?.startsWith('text/') ? fallback : 'text/plain';
     default:
