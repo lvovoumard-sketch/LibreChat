@@ -249,8 +249,8 @@ export default function Presentation({
    * width back to the conversation instead of holding an empty column. */
   const panelElement = (isUndocked ? null : artifactsElement) ?? subagentElement ?? sideChatElement;
 
+  /* COVERSEAL: cs-bg-transparent — stock used opaque bg-surface-canvas and hid the page photo. */
   return (
-    {/* COVERSEAL: cs-bg-transparent — stock used opaque bg-surface-canvas and hid the page photo. */}
     <DragDropWrapper className="cs-bg-transparent relative flex w-full grow overflow-hidden">
       <AppChatSurface>
         {/* The editor buffer belongs to the pane's session, not to the window
@@ -265,7 +265,10 @@ export default function Presentation({
               {/* A size container: the composer caps its width against this column
                   (`cqw`), so it keeps clear of the edges when the sidebar or a side panel
                   narrows the column, which a viewport unit cannot see. */}
-              <main className="cs-bg-transparent @container flex h-full flex-col overflow-y-auto" role="main">
+              <main
+                className="cs-bg-transparent @container flex h-full flex-col overflow-y-auto"
+                role="main"
+              >
                 {/* Sticky activity headers still ask for a canvas surface; theme CSS
                     maps that token to message glass so the photo is not bricked over. */}
                 <MessageSurfaceContext.Provider value="bg-surface-canvas">
