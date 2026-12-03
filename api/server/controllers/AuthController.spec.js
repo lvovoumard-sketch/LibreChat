@@ -22,8 +22,21 @@ jest.mock('@librechat/data-schemas', () => ({
   runAsSystem: (fn) => mockRunAsSystem(fn),
   tenantStorage: { run: (context, fn) => mockTenantStorageRun(context, fn) },
 }));
-jest.mock('~/server/services/GraphTokenService', () => ({
-  getGraphApiToken: jest.fn(),
+jest.mock('~/server/services/GraphTokenService', () => {
+  class GraphOboError extends Error {
+    constructor(message, details = {}) {
+      super(message);
+      this.name = 'GraphOboError';
+      Object.assign(this, details);
+    }
+  }
+  return {
+    getGraphApiToken: jest.fn(),
+    GraphOboError,
+  };
+});
+jest.mock('~/server/services/OpenIDSessionRefresh', () => ({
+  refreshOpenIDSession: jest.fn(),
 }));
 jest.mock('~/server/services/AuthService', () => ({
   clearOpenIDAuthTokens: jest.fn(),
@@ -346,6 +359,29 @@ describe('graphTokenController', () => {
       token_type: 'Bearer',
       expires_in: 3600,
     });
+  });
+
+  it('returns Entra error_description when Graph OBO is refused', async () => {
+    const { GraphOboError } = require('~/server/services/GraphTokenService');
+    getGraphApiToken.mockRejectedValue(
+      new GraphOboError('AADSTS65001: consent required', {
+        error: 'invalid_grant',
+        error_description: 'AADSTS65001: The user or administrator has not consented.',
+        status: 400,
+        code: 'obo_rejected',
+      }),
+    );
+
+    await graphTokenController(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: 'invalid_grant',
+        error_description: expect.stringContaining('AADSTS65001'),
+        code: 'obo_rejected',
+      }),
+    );
   });
 
   it('leases the session generation across a Graph OBO exchange and response delivery', async () => {

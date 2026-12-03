@@ -10,7 +10,30 @@ interface UseSharePointTokenReturn {
   token: any;
   isLoading: boolean;
   error: any;
+  /** Entra / API message safe to show in the SharePoint panel. */
+  errorMessage: string | null;
   refetch: () => Promise<any>;
+}
+
+function graphTokenErrorMessage(error: unknown): string | null {
+  if (error == null) {
+    return null;
+  }
+  const data = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
+  if (data && typeof data === 'object') {
+    const description = data.error_description;
+    if (typeof description === 'string' && description.trim()) {
+      return description.trim();
+    }
+    const message = data.message;
+    if (typeof message === 'string' && message.trim()) {
+      return message.trim();
+    }
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return null;
 }
 
 export default function useSharePointToken({
@@ -41,6 +64,7 @@ export default function useSharePointToken({
     token,
     isLoading,
     error,
+    errorMessage: graphTokenErrorMessage(error),
     refetch,
   };
 }

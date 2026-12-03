@@ -25,7 +25,13 @@ export default function SharePointPickerDialog({
   const [containerNode, setContainerNode] = useState<HTMLDivElement | null>(null);
   const localize = useLocalize();
 
-  const { openSharePointPicker, closeSharePointPicker, cleanup } = useSharePointPicker({
+  const {
+    openSharePointPicker,
+    closeSharePointPicker,
+    cleanup,
+    error: tokenError,
+    isTokenLoading,
+  } = useSharePointPicker({
     containerNode,
     onFilesSelected,
     disabled,
@@ -44,7 +50,7 @@ export default function SharePointPickerDialog({
   }, []);
 
   useEffect(() => {
-    if (containerNode && isOpen) {
+    if (containerNode && isOpen && !tokenError && !isTokenLoading) {
       openSharePointPicker();
     }
     return () => {
@@ -54,7 +60,7 @@ export default function SharePointPickerDialog({
     };
     // we need to run this effect only when the containerNode or isOpen changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [containerNode, isOpen]);
+  }, [containerNode, isOpen, tokenError, isTokenLoading]);
   return (
     <OGDialog open={isOpen} onOpenChange={handleOpenChange}>
       {/** The content portals the app's scrim itself. This dialog used to render
@@ -70,8 +76,38 @@ export default function SharePointPickerDialog({
         <OGDialogTitle className="sr-only">
           {localize('com_files_sharepoint_picker_title')}
         </OGDialogTitle>
-        <div ref={containerCallbackRef} className="sharepoint-picker-bg relative flex p-2">
+        <div
+          ref={containerCallbackRef}
+          className="sharepoint-picker-bg relative flex min-h-0 flex-1 p-2"
+        >
           {/* SharePoint iframe will be injected here by the hook */}
+
+          {(isTokenLoading || tokenError) && (
+            <div className="bg-surface-overlay/30 absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-xs">
+              <div className="bg-surface-primary mx-4 w-full max-w-lg rounded-lg p-6 shadow-lg">
+                {isTokenLoading && !tokenError ? (
+                  <div className="text-center">
+                    <div className="border-status-info mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-b-2"></div>
+                    <p className="text-text-secondary text-sm">
+                      {localize('com_files_sharepoint_token_loading')}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <h3 className="text-text-primary text-lg font-semibold">
+                      {localize('com_files_sharepoint_token_error_title')}
+                    </h3>
+                    <p className="text-text-secondary text-sm break-words whitespace-pre-wrap">
+                      {tokenError}
+                    </p>
+                    <p className="text-text-tertiary text-xs">
+                      {localize('com_files_sharepoint_token_error_hint')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {isDownloading && (
             <div className="bg-surface-overlay/30 absolute inset-0 z-10 flex items-center justify-center rounded-lg backdrop-blur-xs">

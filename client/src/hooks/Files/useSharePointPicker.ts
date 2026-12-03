@@ -47,6 +47,7 @@ export default function useSharePointPicker({
     token,
     isLoading: isTokenLoading,
     error: tokenError,
+    errorMessage: tokenErrorMessage,
   } = useSharePointToken({
     enabled: isEntraIdUser && !disabled && !!sharePointBaseUrl,
     purpose: 'Pick',
@@ -356,12 +357,17 @@ export default function useSharePointPicker({
     cleanup();
   }, [cleanup]);
 
-  const isAvailable = startupConfig?.sharePointFilePickerEnabled && isEntraIdUser && !tokenError;
+  const isAvailable =
+    startupConfig?.sharePointFilePickerEnabled && isEntraIdUser && !tokenError && !!token;
 
   return {
     openSharePointPicker: isAvailable ? openSharePointPicker : () => {},
     closeSharePointPicker: handleDialogClose,
-    error: tokenError ? 'Failed to authenticate with SharePoint' : null,
+    error: tokenError
+      ? tokenErrorMessage ||
+        localize('com_files_sharepoint_token_error') ||
+        'Failed to authenticate with SharePoint'
+      : null,
     cleanup,
     isTokenLoading,
   };

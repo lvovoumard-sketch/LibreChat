@@ -17,6 +17,8 @@ jest.mock('~/hooks', () => ({
     openSharePointPicker: jest.fn(),
     closeSharePointPicker: jest.fn(),
     cleanup: jest.fn(),
+    error: null,
+    isTokenLoading: false,
   }),
 }));
 

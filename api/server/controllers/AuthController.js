@@ -41,14 +41,40 @@ const {
   updateUser,
   deleteTokens,
 } = require('~/models');
-const { getGraphApiToken } = require('~/server/services/GraphTokenService');
+const { getGraphApiToken, GraphOboError } = require('~/server/services/GraphTokenService');
 const { getRefreshTokenBridge } = require('~/server/services/RefreshTokenBridge');
 const {
   recoverOpenIDRefreshBridge,
   refreshOpenIDUser,
   sendOpenIDAuthResponse,
 } = require('~/server/services/OpenIDRefreshRecovery');
+const { refreshOpenIDSession } = require('~/server/services/OpenIDSessionRefresh');
 const OpenIDRefreshFlight = require('~/server/services/OpenIDRefreshFlight');
+
+const REAUTH_MESSAGE = 'Your Microsoft session expired. Sign out and sign in again to reconnect.';
+
+/**
+ * Whether the LibreChat OpenID access token (API audience) still has usable life.
+ * Opaque tokens without exp fall back to federated/session expiry stamps.
+ */
+function isOpenIDAccessAssertionExpired(accessToken, expiresAtSeconds) {
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof expiresAtSeconds === 'number' && Number.isFinite(expiresAtSeconds)) {
+    return now >= expiresAtSeconds - OPENID_EXPIRY_BUFFER_SECONDS;
+  }
+  if (typeof accessToken !== 'string' || accessToken.split('.').length < 3) {
+    return false;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString());
+    if (typeof payload.exp === 'number') {
+      return now >= payload.exp - OPENID_EXPIRY_BUFFER_SECONDS;
+    }
+  } catch {
+    /* opaque / malformed — try OBO; Entra will reject if dead */
+  }
+  return false;
+}
 
 const AUTH_REFRESH_USER_PROJECTION = '-password -__v -totpSecret -backupCodes -federatedTokens';
 /**
@@ -537,11 +563,51 @@ const graphTokenController = async (req, res) => {
       });
     }
 
-    const accessToken = req.user.federatedTokens?.access_token;
+    let accessToken =
+      req.user.federatedTokens?.access_token || req.session?.openidTokens?.accessToken;
+    let expiresAtSeconds =
+      req.user.federatedTokens?.expires_at || req.session?.openidTokens?.accessTokenExpiresAt;
+
     if (!accessToken) {
       return res.status(401).json({
-        message: 'No federated access token available for token exchange',
+        message: REAUTH_MESSAGE,
+        code: 'reauthenticate',
       });
+    }
+
+    if (isOpenIDAccessAssertionExpired(accessToken, expiresAtSeconds)) {
+      try {
+        const refreshed = await refreshOpenIDSession(req, res, req.user, 'access_token');
+        accessToken =
+          refreshed?.access_token ||
+          req.session?.openidTokens?.accessToken ||
+          req.user.federatedTokens?.access_token;
+        expiresAtSeconds =
+          refreshed?.expires_at ||
+          req.session?.openidTokens?.accessTokenExpiresAt ||
+          req.user.federatedTokens?.expires_at;
+        if (accessToken && req.user.federatedTokens) {
+          req.user.federatedTokens.access_token = accessToken;
+          if (expiresAtSeconds != null) {
+            req.user.federatedTokens.expires_at = expiresAtSeconds;
+          }
+        }
+      } catch (refreshError) {
+        logger.warn(
+          '[graphTokenController] OpenID refresh failed before Graph OBO',
+          getSafeErrorMetadata(refreshError),
+        );
+        return res.status(401).json({
+          message: REAUTH_MESSAGE,
+          code: 'reauthenticate',
+        });
+      }
+      if (!accessToken || isOpenIDAccessAssertionExpired(accessToken, expiresAtSeconds)) {
+        return res.status(401).json({
+          message: REAUTH_MESSAGE,
+          code: 'reauthenticate',
+        });
+      }
     }
 
     const sessionTokens = req.session?.openidTokens;
@@ -553,8 +619,16 @@ const graphTokenController = async (req, res) => {
       throw createOpenIDRefreshOwnershipError('OpenID session tokens are no longer available');
     }
     const exchangeAndSend = async (sendAuthorized) => {
+      /* OpenID assertion → Graph/SharePoint via OBO (never use the API token as Graph). */
       const tokenResponse = await getGraphApiToken(req.user, accessToken, scopes);
-      return sendAuthorized(() => res.json(tokenResponse));
+      return sendAuthorized(() =>
+        res.json({
+          access_token: tokenResponse.access_token,
+          token_type: tokenResponse.token_type,
+          expires_in: tokenResponse.expires_in,
+          scope: tokenResponse.scope,
+        }),
+      );
     };
     if (usesSessionToken) {
       return await withOpenIDResponseDelivery(
@@ -571,9 +645,27 @@ const graphTokenController = async (req, res) => {
     if (isOpenIDRefreshOwnershipError(error)) {
       const userId = req.user?.id ?? req.user?._id?.toString?.();
       clearOpenIDAuthTokens(req, res, userId, req.session?.openidTokens?.tenantId);
-      return res.status(401).json({ message: 'OpenID session is no longer authorized' });
+      return res.status(401).json({
+        message: REAUTH_MESSAGE,
+        code: 'reauthenticate',
+      });
     }
-    logger.error('[graphTokenController] Failed to obtain Graph API token:', error);
+    if (error instanceof GraphOboError || error?.name === 'GraphOboError') {
+      const status = error.status && error.status >= 400 && error.status < 600 ? error.status : 403;
+      logger.warn(
+        `[graphTokenController] Graph OBO rejected: ${error.error || error.code || status}`,
+      );
+      return res.status(status === 401 ? 401 : 403).json({
+        message: error.error_description || error.message || 'Graph OBO exchange failed',
+        error: error.error,
+        error_description: error.error_description || error.message,
+        code: error.code || 'obo_rejected',
+      });
+    }
+    logger.error(
+      '[graphTokenController] Failed to obtain Graph API token:',
+      getSafeErrorMetadata(error),
+    );
     return res.status(500).json({
       message: 'Failed to obtain Microsoft Graph token',
     });
