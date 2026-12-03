@@ -49,6 +49,7 @@ export {
   MAX_LIBREOFFICE_PDF_BYTES,
 } from './documents/libreoffice';
 export {
+  convertOfficeDocumentToPdf,
   convertOfficeToPdfWithGotenberg,
   GotenbergUnavailableError,
   GotenbergConversionError,

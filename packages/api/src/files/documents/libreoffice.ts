@@ -15,12 +15,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
  * The trade-off is the LibreOffice binary on the server (~250-350 MB disk,
  * ~2-3 s cold-start per first conversion in a process).
  *
- * Conversion is available when `soffice` / `libreoffice` is on `$PATH`.
- * The Documents panel always converts PPTX via `convertOfficeToPdf` and
- * serves PDF bytes (bundled pdf.js on the client — no CDN).
+ * Documents panel conversion prefers Gotenberg (`GOTENBERG_URL`). This
+ * module is only a fallback when that URL is unset and `soffice` happens
+ * to be on `$PATH` — it is not installed in the API Docker image.
  *
- * The Sandpack HTML embed path (`tryLibreOfficePreview`) is still gated
- * by `OFFICE_PREVIEW_LIBREOFFICE`:
+ * The Sandpack HTML embed path (`tryLibreOfficePreview`) is gated by
+ * `OFFICE_PREVIEW_LIBREOFFICE`:
  *   - Truthy (`true`, `1`, `yes`): all formats use LibreOffice
  *   - Falsy (`false`, `0`, `no`, empty, unset): no formats — fall through
  *   - Comma-separated list (`pptx`, `pptx,docx`): only those formats

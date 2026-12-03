@@ -1,9 +1,14 @@
 /**
- * Gotenberg-backed office → PDF conversion for the Documents panel.
+ * Documents panel office → PDF conversion.
  *
- * POSTs to `{GOTENBERG_URL}/forms/libreoffice/convert` (multipart `files`).
- * The Gotenberg container must stay on the internal Docker network only.
+ * Preferred path: Gotenberg (`GOTENBERG_URL` → POST /forms/libreoffice/convert).
+ * Keep the Gotenberg container on the internal Docker network only (no published port).
+ *
+ * Fallback (dev only): if `GOTENBERG_URL` is unset, uses in-process `soffice` when
+ * present on PATH. LibreOffice is NOT installed in the API image — deploy Gotenberg.
  */
+
+import { convertOfficeToPdf } from './libreoffice';
 
 export const DEFAULT_GOTENBERG_TIMEOUT_MS: number = 60_000;
 export const DEFAULT_GOTENBERG_MAX_OUTPUT_BYTES: number = 50 * 1024 * 1024;
@@ -65,7 +70,7 @@ export function isGotenbergConvertibleExtension(extension: string): boolean {
 }
 
 /**
- * Convert an office buffer to PDF via Gotenberg LibreOffice.
+ * Convert an office buffer to PDF via Gotenberg.
  * `filename` must include a real extension so LibreOffice infers the format.
  */
 export async function convertOfficeToPdfWithGotenberg(
@@ -137,4 +142,19 @@ export async function convertOfficeToPdfWithGotenberg(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Documents conversion entry point: Gotenberg when configured, else in-process
+ * `soffice` on PATH (not installed in the Docker image).
+ */
+export async function convertOfficeDocumentToPdf(
+  buffer: Buffer,
+  filename: string,
+  extensionHint: string,
+): Promise<Buffer> {
+  if (getGotenbergUrl()) {
+    return convertOfficeToPdfWithGotenberg(buffer, filename);
+  }
+  return convertOfficeToPdf(buffer, extensionHint);
 }

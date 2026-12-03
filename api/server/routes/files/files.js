@@ -24,7 +24,7 @@ const {
   resolveAssistantToolPermissions,
   resolveDownloadPath,
   pipeToResponse,
-  convertOfficeToPdfWithGotenberg,
+  convertOfficeDocumentToPdf,
   isGotenbergConvertibleExtension,
   getOrConvertOfficePdf,
   officePdfCacheKey,
@@ -514,11 +514,9 @@ router.get('/remote/converted-pdf', async (req, res) => {
       return res.status(415).send('File type is not convertible to PDF');
     }
     const cacheKey = officePdfCacheKey(`remote:${rawUrl}`, `${doc.buffer.length}:${ext}`);
+    const filename = doc.filename.includes('.') ? doc.filename : `document.${ext}`;
     const pdf = await getOrConvertOfficePdf(cacheKey, () =>
-      convertOfficeToPdfWithGotenberg(
-        doc.buffer,
-        doc.filename.includes('.') ? doc.filename : `document.${ext}`,
-      ),
+      convertOfficeDocumentToPdf(doc.buffer, filename, ext),
     );
     return sendConvertedPdf(res, pdf, doc.filename);
   } catch (error) {
@@ -706,11 +704,11 @@ function sendConvertedPdf(res, pdf, filename) {
 
 function handleConversionError(res, error, logPrefix, fileLabel) {
   const name = error?.name;
-  if (name === 'GotenbergUnavailableError') {
-    logger.warn(`${logPrefix} Gotenberg unavailable for ${fileLabel}: ${error.message}`);
+  if (name === 'GotenbergUnavailableError' || name === 'LibreOfficeUnavailableError') {
+    logger.warn(`${logPrefix} Conversion unavailable for ${fileLabel}: ${error.message}`);
     return res.status(503).send('Document conversion unavailable');
   }
-  if (name === 'GotenbergConversionError') {
+  if (name === 'GotenbergConversionError' || name === 'LibreOfficeConversionError') {
     logger.warn(`${logPrefix} Conversion failed for ${fileLabel}: ${error.message}`);
     let status = 422;
     if (error.status === 413) {
@@ -735,7 +733,7 @@ function handleConversionError(res, error, logPrefix, fileLabel) {
 }
 
 /**
- * Convert an authorized office file to PDF via Gotenberg (LibreOffice route).
+ * Convert an authorized office file to PDF (Gotenberg, or soffice fallback).
  * Cached on disk by file id + fingerprint.
  *
  * @route GET /files/:file_id/converted-pdf
@@ -758,11 +756,9 @@ router.get('/:file_id/converted-pdf', fileAccess, async (req, res) => {
     }
 
     const cacheKey = officePdfCacheKey(`file:${file.file_id}`, fingerprintForFile(file, input));
+    const filename = file.filename?.includes('.') ? file.filename : `document.${extensionHint}`;
     const pdf = await getOrConvertOfficePdf(cacheKey, () =>
-      convertOfficeToPdfWithGotenberg(
-        input,
-        file.filename?.includes('.') ? file.filename : `document.${extensionHint}`,
-      ),
+      convertOfficeDocumentToPdf(input, filename, extensionHint),
     );
     return sendConvertedPdf(res, pdf, file.filename);
   } catch (error) {
