@@ -110,6 +110,18 @@ function buildPreLoginPayload() {
     samlLabel: process.env.SAML_BUTTON_LABEL,
     samlImageUrl: process.env.SAML_IMAGE_URL,
     serverDomain: process.env.DOMAIN_SERVER || 'http://localhost:3080',
+    documentLinkAllowedHosts: (process.env.DOCUMENT_PROXY_ALLOWED_HOSTS || '')
+      .split(',')
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean)
+      .map(
+        (host) =>
+          host
+            .replace(/^https?:\/\//, '')
+            .split('/')[0]
+            .split(':')[0],
+      )
+      .filter(Boolean),
     emailLoginEnabled,
     registrationEnabled: !ldap?.enabled && isEnabled(process.env.ALLOW_REGISTRATION),
     socialLoginEnabled: isEnabled(process.env.ALLOW_SOCIAL_LOGIN),

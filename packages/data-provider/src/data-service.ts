@@ -1223,9 +1223,29 @@ export const getFileDownload = async (userId: string, file_id: string): Promise<
   });
 };
 
-/** LibreOffice-converted PDF bytes for Documents PPTX preview. */
+/** Gotenberg-converted PDF bytes for Documents office preview. */
 export const getFileConvertedPdf = async (file_id: string): Promise<AxiosResponse> => {
   return request.getResponse(endpoints.fileConvertedPdf(file_id), {
+    responseType: 'blob',
+    headers: {
+      Accept: 'application/pdf',
+    },
+  });
+};
+
+/** Authenticated proxy fetch for an allowlisted remote document URL. */
+export const getRemoteFile = async (url: string): Promise<AxiosResponse> => {
+  return request.getResponse(endpoints.fileRemote(url), {
+    responseType: 'blob',
+    headers: {
+      Accept: 'application/octet-stream',
+    },
+  });
+};
+
+/** Authenticated proxy + Gotenberg conversion for an allowlisted remote office URL. */
+export const getRemoteFileConvertedPdf = async (url: string): Promise<AxiosResponse> => {
+  return request.getResponse(endpoints.fileRemoteConvertedPdf(url), {
     responseType: 'blob',
     headers: {
       Accept: 'application/pdf',

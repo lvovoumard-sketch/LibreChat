@@ -13,7 +13,8 @@ export type DocumentViewerKind =
   | 'csv'
   | 'xlsx'
   | 'docx'
-  | 'pptx'
+  /** Office formats previewed as PDF after Gotenberg conversion. */
+  | 'convertedPdf'
   | false;
 
 const IMAGE_EXTENSIONS = new Set([
@@ -36,7 +37,7 @@ const XLSX_EXTENSIONS = new Set(['xlsx', 'xls', 'xlsm']);
 
 const DOCX_EXTENSIONS = new Set(['docx']);
 
-const PPTX_EXTENSIONS = new Set(['pptx', 'ppt', 'odp']);
+const CONVERTED_PDF_EXTENSIONS = new Set(['pptx', 'ppt', 'odp', 'odt', 'ods']);
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -81,6 +82,9 @@ function kindByMime(mime?: string): DocumentViewerKind {
     lower === 'application/vnd.ms-excel' ||
     lower.includes('sheet')
   ) {
+    if (lower.includes('opendocument.spreadsheet')) {
+      return 'convertedPdf';
+    }
     return 'xlsx';
   }
   /* OOXML only — legacy application/msword (.doc) has no client viewer here. */
@@ -90,12 +94,15 @@ function kindByMime(mime?: string): DocumentViewerKind {
   ) {
     return 'docx';
   }
+  if (lower.includes('opendocument.text')) {
+    return 'convertedPdf';
+  }
   if (
     lower.includes('presentationml') ||
     lower === 'application/vnd.ms-powerpoint' ||
     lower === 'application/vnd.oasis.opendocument.presentation'
   ) {
-    return 'pptx';
+    return 'convertedPdf';
   }
   if (lower.includes('csv') || lower === 'text/tab-separated-values') {
     return 'csv';
@@ -136,8 +143,8 @@ function kindByExtension(filename: string): DocumentViewerKind {
   if (DOCX_EXTENSIONS.has(extension)) {
     return 'docx';
   }
-  if (PPTX_EXTENSIONS.has(extension)) {
-    return 'pptx';
+  if (CONVERTED_PDF_EXTENSIONS.has(extension)) {
+    return 'convertedPdf';
   }
   if (TEXT_EXTENSIONS.has(extension)) {
     return 'text';
@@ -165,6 +172,10 @@ export function canPreviewDocument(
   return getDocumentViewerKind(fileName, fileType, fileSource) !== false;
 }
 
+export function needsServerPdfConversion(kind: DocumentViewerKind): boolean {
+  return kind === 'convertedPdf';
+}
+
 export function mimeForKind(kind: DocumentViewerKind, fallback?: string): string {
   switch (kind) {
     case 'pdf':
@@ -179,8 +190,7 @@ export function mimeForKind(kind: DocumentViewerKind, fallback?: string): string
       return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     case 'docx':
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    case 'pptx':
-      /* Server returns LibreOffice PDF bytes for the Documents viewer. */
+    case 'convertedPdf':
       return 'application/pdf';
     case 'text':
       return fallback?.startsWith('text/') ? fallback : 'text/plain';

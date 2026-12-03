@@ -48,3 +48,19 @@ export {
   LibreOfficeConversionError,
   MAX_LIBREOFFICE_PDF_BYTES,
 } from './documents/libreoffice';
+export {
+  convertOfficeToPdfWithGotenberg,
+  GotenbergUnavailableError,
+  GotenbergConversionError,
+  GOTENBERG_CONVERT_EXTENSIONS,
+  isGotenbergConvertibleExtension,
+  getGotenbergUrl,
+} from './documents/gotenberg';
+export { getOrConvertOfficePdf, officePdfCacheKey } from './documents/officePdfCache';
+export {
+  fetchAllowlistedDocument,
+  getDocumentProxyAllowedHosts,
+  parseDocumentProxyAllowedHosts,
+  DocumentProxyForbiddenError,
+  DocumentProxyFetchError,
+} from './documents/documentProxy';

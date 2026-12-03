@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Spinner } from '@librechat/client';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
+import { useLocalize } from '~/hooks';
 import type { DocumentBlobState } from './useDocumentBlob';
 import ImageViewer from './viewers/ImageViewer';
 import TextViewer from './viewers/TextViewer';
@@ -12,10 +13,14 @@ const PdfViewer = lazyWithRecovery(() => import('./viewers/PdfViewer'));
 const XlsxViewer = lazyWithRecovery(() => import('./viewers/XlsxViewer'));
 const DocxViewer = lazyWithRecovery(() => import('./viewers/DocxViewer'));
 
-function ViewerFallback() {
+function ViewerFallback({ converting = false }: { converting?: boolean }) {
+  const localize = useLocalize();
   return (
-    <div className="flex h-full items-center justify-center">
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
       <Spinner className="size-8" />
+      {converting ? (
+        <p className="text-text-secondary text-sm">{localize('com_ui_doc_preview_converting')}</p>
+      ) : null}
     </div>
   );
 }
@@ -34,7 +39,7 @@ export default function ViewerRouter({
     return <UnavailableViewer reason={state.kind === false ? 'unsupported' : 'error'} />;
   }
   if (state.loading) {
-    return <ViewerFallback />;
+    return <ViewerFallback converting={state.converting} />;
   }
 
   switch (state.kind) {
@@ -51,7 +56,7 @@ export default function ViewerRouter({
     case 'csv':
       return <CsvViewer text={state.text ?? ''} />;
     case 'pdf':
-    case 'pptx':
+    case 'convertedPdf':
       return state.blob ? (
         <Suspense fallback={<ViewerFallback />}>
           <PdfViewer blob={state.blob} />

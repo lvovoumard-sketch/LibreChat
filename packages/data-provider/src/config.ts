@@ -4127,6 +4127,8 @@ export type TStartupConfig = {
     username?: boolean;
   };
   serverDomain: string;
+  /** Extra hostnames whose document links open in the Documents panel (plus DOMAIN_*). */
+  documentLinkAllowedHosts?: string[];
   emailLoginEnabled: boolean;
   registrationEnabled: boolean;
   socialLoginEnabled: boolean;

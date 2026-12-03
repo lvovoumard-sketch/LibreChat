@@ -12,8 +12,16 @@ import Mermaid, { MermaidErrorBoundary } from '~/components/Messages/Content/Mer
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
 import { useCodeBlockContext, useMediaContext } from '~/Providers';
 import CodeBlock from '~/components/Messages/Content/CodeBlock';
+import DocumentLinkChip from '~/components/Documents/DocumentLinkChip';
+import {
+  absoluteDocumentHref,
+  filenameFromDocumentHref,
+  isPreviewableDocumentHref,
+  parseOwnedFileFromHref,
+} from '~/components/Documents/documentLinks';
+import { canPreviewDocument } from '~/components/Documents/kinds';
 import useHasAccess from '~/hooks/Roles/useHasAccess';
-import { useFileDownload } from '~/data-provider';
+import { useFileDownload, useGetStartupConfig } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 
 type TCodeProps = {
@@ -119,6 +127,8 @@ export const a: React.ElementType = memo(function MarkdownAnchor({ href, childre
   const user = useUser();
   const showToast = useToast();
   const localize = useLocalize();
+  const { data: startupConfig } = useGetStartupConfig();
+  const allowedHosts = startupConfig?.documentLinkAllowedHosts;
 
   const {
     file_id = '',
@@ -139,6 +149,31 @@ export const a: React.ElementType = memo(function MarkdownAnchor({ href, childre
 
   const { refetch: downloadFile } = useFileDownload(user?.id ?? '', file_id, { direct: false });
   const props: { target?: string; onClick?: React.MouseEventHandler } = { target: '_blank' };
+
+  /* Owned conversation file → Documents panel when previewable. */
+  if (file_id && filename && canPreviewDocument(filename)) {
+    return <DocumentLinkChip filename={filename} fileId={file_id} userId={user?.id} />;
+  }
+
+  /* Agent/MCP (or absolute) document links on same origin / allowlisted hosts. */
+  if (!file_id || !filename) {
+    const absolute = absoluteDocumentHref(href);
+    if (absolute && isPreviewableDocumentHref(absolute, allowedHosts)) {
+      const owned = parseOwnedFileFromHref(absolute, user?.id);
+      if (owned && canPreviewDocument(owned.filename)) {
+        return (
+          <DocumentLinkChip
+            filename={owned.filename}
+            fileId={owned.fileId}
+            userId={owned.userId ?? user?.id}
+          />
+        );
+      }
+      return (
+        <DocumentLinkChip filename={filenameFromDocumentHref(absolute)} remoteUrl={absolute} />
+      );
+    }
+  }
 
   if (!file_id || !filename) {
     return (

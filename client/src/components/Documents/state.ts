@@ -10,6 +10,11 @@ export type SelectedDocument = {
   bytes?: number;
   /** Code-execution / remote download path when there is no owned file_id route. */
   href?: string;
+  /**
+   * Absolute allowlisted URL (agent/MCP markdown link). Fetched via
+   * `/api/files/remote` — never from the browser directly.
+   */
+  remoteUrl?: string;
   shareId?: string;
   deliveryPath?: string;
 };

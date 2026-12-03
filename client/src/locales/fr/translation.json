@@ -921,6 +921,8 @@
   "com_ui_doc_preview_too_large": "Ce fichier est trop volumineux pour être prévisualisé dans le navigateur.",
   "com_ui_doc_preview_error": "Impossible de charger un aperçu pour ce fichier.",
   "com_ui_doc_preview_download_hint": "Utilisez Télécharger pour enregistrer une copie.",
+  "com_ui_doc_preview_converting": "Conversion…",
+  "com_ui_doc_preview_open": "Ouvrir {{0}} dans Documents",
   "com_ui_doc_sheets": "Feuilles",
   "com_ui_download_artifact": "Télécharger Artifact",
   "com_ui_download_backup": "Télécharger les codes de sauvegarde",

@@ -24,7 +24,12 @@ const {
   resolveAssistantToolPermissions,
   resolveDownloadPath,
   pipeToResponse,
-  convertOfficeToPdf,
+  convertOfficeToPdfWithGotenberg,
+  isGotenbergConvertibleExtension,
+  getOrConvertOfficePdf,
+  officePdfCacheKey,
+  fetchAllowlistedDocument,
+  getDocumentProxyAllowedHosts,
 } = require('@librechat/api');
 const {
   isUUID,
@@ -458,6 +463,68 @@ router.get('/code/download/:session_id/:fileId', async (req, res) => {
  * `pending` past it is definitively orphaned. Tighter than the boot
  * sweep (5min) since this runs per-request, not per-instance. */
 const PREVIEW_LAZY_SWEEP_CUTOFF_MS = 2 * 60 * 1000;
+const DOCUMENT_PDF_CONVERT_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Authenticated proxy for Documents links that are not owned file_ids
+ * (agent/MCP markdown download URLs on allowlisted hosts only).
+ *
+ * @route GET /files/remote?url=
+ */
+router.get('/remote', async (req, res) => {
+  try {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    if (!rawUrl) {
+      return res.status(400).send('Missing url');
+    }
+    if (getDocumentProxyAllowedHosts().length === 0) {
+      return res.status(503).send('Document proxy is not configured');
+    }
+    const doc = await fetchAllowlistedDocument(rawUrl, DOCUMENT_PDF_CONVERT_MAX_BYTES);
+    res.setHeader('Content-Type', doc.contentType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', getContentDisposition(cleanFileName(doc.filename)));
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.setHeader(
+      'X-File-Metadata',
+      encodeURIComponent(JSON.stringify({ filename: doc.filename, type: doc.contentType })),
+    );
+    return res.send(doc.buffer);
+  } catch (error) {
+    return handleConversionError(res, error, '[/files/remote]', req.query.url);
+  }
+});
+
+/**
+ * Fetch an allowlisted remote office document and convert to PDF via Gotenberg.
+ *
+ * @route GET /files/remote/converted-pdf?url=
+ */
+router.get('/remote/converted-pdf', async (req, res) => {
+  try {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    if (!rawUrl) {
+      return res.status(400).send('Missing url');
+    }
+    if (getDocumentProxyAllowedHosts().length === 0) {
+      return res.status(503).send('Document proxy is not configured');
+    }
+    const doc = await fetchAllowlistedDocument(rawUrl, DOCUMENT_PDF_CONVERT_MAX_BYTES);
+    const ext = extensionFromFilename(doc.filename);
+    if (!ext || !isGotenbergConvertibleExtension(ext)) {
+      return res.status(415).send('File type is not convertible to PDF');
+    }
+    const cacheKey = officePdfCacheKey(`remote:${rawUrl}`, `${doc.buffer.length}:${ext}`);
+    const pdf = await getOrConvertOfficePdf(cacheKey, () =>
+      convertOfficeToPdfWithGotenberg(
+        doc.buffer,
+        doc.filename.includes('.') ? doc.filename : `document.${ext}`,
+      ),
+    );
+    return sendConvertedPdf(res, pdf, doc.filename);
+  } catch (error) {
+    return handleConversionError(res, error, '[/files/remote/converted-pdf]', req.query.url);
+  }
+});
 
 /**
  * Poll the lifecycle status of a code-execution file's inline preview.
@@ -533,26 +600,49 @@ router.get('/:file_id/preview', fileAccess, async (req, res) => {
   }
 });
 
-const DOCUMENT_PDF_CONVERT_MAX_BYTES = 25 * 1024 * 1024;
-const PPTX_CONVERT_EXTENSIONS = new Set(['pptx', 'ppt', 'odp']);
+function extensionFromFilename(filename) {
+  const name = typeof filename === 'string' ? filename.toLowerCase() : '';
+  return name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
+}
 
 function officeExtensionFromFile(file) {
-  const name = typeof file?.filename === 'string' ? file.filename.toLowerCase() : '';
-  const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : '';
-  if (PPTX_CONVERT_EXTENSIONS.has(ext)) {
+  const ext = extensionFromFilename(file?.filename);
+  if (ext && isGotenbergConvertibleExtension(ext)) {
     return ext;
   }
   const type = typeof file?.type === 'string' ? file.type.toLowerCase() : '';
-  if (
-    type.includes('presentationml.presentation') ||
-    type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-  ) {
-    return 'pptx';
+  if (type.includes('presentationml') || type.includes('ms-powerpoint')) {
+    return type.includes('ms-powerpoint') && !type.includes('openxml') ? 'ppt' : 'pptx';
   }
-  if (type.includes('ms-powerpoint') || type.includes('presentation')) {
-    return type.includes('openxml') ? 'pptx' : 'ppt';
+  if (type.includes('wordprocessingml') || type === 'application/msword') {
+    return type.includes('msword') && !type.includes('openxml') ? 'doc' : 'docx';
+  }
+  if (type.includes('spreadsheetml') || type.includes('ms-excel')) {
+    return type.includes('ms-excel') && !type.includes('openxml') ? 'xls' : 'xlsx';
+  }
+  if (type.includes('opendocument.presentation')) {
+    return 'odp';
+  }
+  if (type.includes('opendocument.text')) {
+    return 'odt';
+  }
+  if (type.includes('opendocument.spreadsheet')) {
+    return 'ods';
   }
   return null;
+}
+
+function fingerprintForFile(file, buffer) {
+  if (file?.updatedAt) {
+    const ts =
+      file.updatedAt instanceof Date
+        ? file.updatedAt.getTime()
+        : Date.parse(String(file.updatedAt));
+    if (Number.isFinite(ts)) {
+      return `${ts}:${file.bytes ?? buffer.length}`;
+    }
+  }
+  return `${file?.bytes ?? buffer.length}:${buffer.length}`;
 }
 
 async function bufferFromReadable(stream) {
@@ -606,9 +696,47 @@ async function loadAuthorizedFileBuffer(req, res, file) {
   return bufferFromReadable(fileStream);
 }
 
+function sendConvertedPdf(res, pdf, filename) {
+  const pdfName = cleanFileName((filename || 'preview').replace(/\.[^.]+$/i, '') + '.pdf');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', getContentDisposition(pdfName));
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  return res.send(pdf);
+}
+
+function handleConversionError(res, error, logPrefix, fileLabel) {
+  const name = error?.name;
+  if (name === 'GotenbergUnavailableError') {
+    logger.warn(`${logPrefix} Gotenberg unavailable for ${fileLabel}: ${error.message}`);
+    return res.status(503).send('Document conversion unavailable');
+  }
+  if (name === 'GotenbergConversionError') {
+    logger.warn(`${logPrefix} Conversion failed for ${fileLabel}: ${error.message}`);
+    let status = 422;
+    if (error.status === 413) {
+      status = 413;
+    } else if (error.status === 504) {
+      status = 504;
+    }
+    const message = status === 504 ? 'Conversion timed out' : 'Conversion failed';
+    return res.status(status).send(message);
+  }
+  if (name === 'DocumentProxyForbiddenError') {
+    return res.status(403).send('Host is not allowed');
+  }
+  if (name === 'DocumentProxyFetchError') {
+    return res.status(error.status && error.status < 500 ? error.status : 502).send(error.message);
+  }
+  if (error?.status) {
+    return res.status(error.status).send(error.message || 'Conversion failed');
+  }
+  logger.error(`${logPrefix} Error converting file:`, error);
+  return res.status(500).send('Error converting file');
+}
+
 /**
- * Convert an authorized PPTX/PPT/ODP file to PDF via LibreOffice for the
- * Documents panel (client renders with bundled pdf.js — no CDN).
+ * Convert an authorized office file to PDF via Gotenberg (LibreOffice route).
+ * Cached on disk by file id + fingerprint.
  *
  * @route GET /files/:file_id/converted-pdf
  */
@@ -629,33 +757,16 @@ router.get('/:file_id/converted-pdf', fileAccess, async (req, res) => {
       return res.status(413).send('File too large to convert');
     }
 
-    const pdf = await convertOfficeToPdf(input, extensionHint);
-    const pdfName = cleanFileName(
-      (file.filename || 'preview').replace(/\.[^.]+$/i, '') + '.pdf',
+    const cacheKey = officePdfCacheKey(`file:${file.file_id}`, fingerprintForFile(file, input));
+    const pdf = await getOrConvertOfficePdf(cacheKey, () =>
+      convertOfficeToPdfWithGotenberg(
+        input,
+        file.filename?.includes('.') ? file.filename : `document.${extensionHint}`,
+      ),
     );
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', getContentDisposition(pdfName));
-    res.setHeader('Cache-Control', 'private, max-age=300');
-    return res.send(pdf);
+    return sendConvertedPdf(res, pdf, file.filename);
   } catch (error) {
-    const name = error?.name;
-    if (name === 'LibreOfficeUnavailableError') {
-      logger.warn(
-        `[/files/:file_id/converted-pdf] LibreOffice unavailable for ${req.params.file_id}: ${error.message}`,
-      );
-      return res.status(503).send('LibreOffice conversion unavailable');
-    }
-    if (name === 'LibreOfficeConversionError') {
-      logger.warn(
-        `[/files/:file_id/converted-pdf] Conversion failed for ${req.params.file_id}: ${error.message}`,
-      );
-      return res.status(422).send('Conversion failed');
-    }
-    if (error?.status) {
-      return res.status(error.status).send(error.message || 'Conversion failed');
-    }
-    logger.error('[/files/:file_id/converted-pdf] Error converting file:', error);
-    return res.status(500).send('Error converting file');
+    return handleConversionError(res, error, '[/files/:file_id/converted-pdf]', req.params.file_id);
   }
 });
 
