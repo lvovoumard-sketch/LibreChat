@@ -2,6 +2,7 @@ import React, { memo, useMemo, useRef, useEffect } from 'react';
 import { FADE_HYDRATION_THRESHOLD } from '@librechat/chat/components';
 import { protectSharePointMarkdownLinks } from 'librechat-data-provider';
 import { getRemarkPlugins, getRehypePlugins, getMarkdownComponents } from './markdownConfig';
+import useRevealPowerPoint from '~/components/Documents/useRevealPowerPoint';
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
 import MarkdownErrorBoundary from './MarkdownErrorBoundary';
 import MarkdownBlocks from './MarkdownBlocks';
@@ -15,6 +16,7 @@ type TContentProps = {
 const Markdown = memo(function Markdown({ content = '', isLatestMessage }: TContentProps) {
   const { useMessage, useLaTeXParsing, useSmoothStreaming } = useMessagePartsHost();
   const { isSubmitting = false } = useMessage();
+  useRevealPowerPoint(content, isLatestMessage, isSubmitting);
   const smoothStreaming = useSmoothStreaming();
   const LaTeXParsing = useLaTeXParsing();
   const rendered = useMemo(() => protectSharePointMarkdownLinks(content), [content]);
