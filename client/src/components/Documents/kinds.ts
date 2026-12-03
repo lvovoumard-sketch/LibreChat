@@ -80,9 +80,9 @@ function kindByMime(mime?: string): DocumentViewerKind {
   ) {
     return 'xlsx';
   }
+  /* OOXML only — legacy application/msword (.doc) has no client viewer here. */
   if (
-    lower.includes('wordprocessingml') ||
-    lower.includes('msword') ||
+    lower.includes('wordprocessingml.document') ||
     lower === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   ) {
     return 'docx';

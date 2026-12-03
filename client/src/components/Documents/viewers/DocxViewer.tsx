@@ -2,6 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Spinner } from '@librechat/client';
 import { useLocalize } from '~/hooks';
 import { logger } from '~/utils';
+import UnavailableViewer from './UnavailableViewer';
+
+async function renderWithDocxPreview(blob: Blob, container: HTMLElement) {
+  const docxPreview = await import('docx-preview');
+  await docxPreview.renderAsync(blob, container, undefined, {
+    className: 'cs-docx-preview',
+    inWrapper: true,
+    breakPages: true,
+    ignoreLastRenderedPageBreak: true,
+  });
+}
+
+async function renderWithMammoth(blob: Blob, container: HTMLElement) {
+  const mammoth = await import('mammoth');
+  const buffer = await blob.arrayBuffer();
+  const result = await mammoth.convertToHtml({ arrayBuffer: buffer });
+  container.innerHTML = result.value || '';
+}
 
 export default function DocxViewer({ blob }: { blob: Blob }) {
   const localize = useLocalize();
@@ -22,24 +40,19 @@ export default function DocxViewer({ blob }: { blob: Blob }) {
       setError(false);
       try {
         try {
-          const docxPreview = await import('docx-preview');
-          await docxPreview.renderAsync(blob, container, undefined, {
-            className: 'cs-docx-preview',
-            inWrapper: true,
-            breakPages: true,
-          });
+          await renderWithDocxPreview(blob, container);
         } catch (primary) {
           logger.warn('[Documents] docx-preview failed, trying mammoth', primary);
-          const mammoth = await import('mammoth');
-          const buffer = await blob.arrayBuffer();
-          const result = await mammoth.convertToHtml({ arrayBuffer: buffer });
-          if (!cancelled) {
-            container.innerHTML = result.value;
-          }
+          container.innerHTML = '';
+          await renderWithMammoth(blob, container);
         }
-        if (!cancelled) {
-          setLoading(false);
+        if (cancelled) {
+          return;
         }
+        if (!container.textContent?.trim() && container.querySelectorAll('img,table').length === 0) {
+          throw new Error('Empty document render');
+        }
+        setLoading(false);
       } catch (err) {
         logger.error('[Documents] DOCX load failed', err);
         if (!cancelled) {
@@ -57,11 +70,7 @@ export default function DocxViewer({ blob }: { blob: Blob }) {
   }, [blob]);
 
   if (error) {
-    return (
-      <p className="text-text-secondary flex h-full items-center justify-center p-4 text-sm">
-        {localize('com_ui_doc_preview_error')}
-      </p>
-    );
+    return <UnavailableViewer reason="error" />;
   }
 
   return (
@@ -74,6 +83,8 @@ export default function DocxViewer({ blob }: { blob: Blob }) {
       <div
         ref={containerRef}
         className="text-text-primary cs-docx-host prose prose-sm dark:prose-invert max-w-none p-4"
+        aria-busy={loading}
+        aria-label={localize('com_ui_preview')}
       />
     </div>
   );

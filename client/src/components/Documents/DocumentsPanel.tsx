@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAtomValue } from 'jotai';
-import { Button, Spinner } from '@librechat/client';
+import { Button, Spinner, useMediaQuery } from '@librechat/client';
 import { Download, X } from 'lucide-react';
 import { formatBytes } from '~/components/Chat/Messages/Content/FilePreviewDialog';
 import { getDownloadFilename, triggerDownload } from '~/utils';
@@ -11,19 +11,60 @@ import useDocumentBlob, { useDocumentDownload } from './useDocumentBlob';
 import { useCloseDocument } from './useOpenDocument';
 import { selectedDocumentAtom } from './state';
 
+const OPEN_MS = 320;
+const CLOSE_MS = 260;
+
 export default function DocumentsPanel() {
   const localize = useLocalize();
   const doc = useAtomValue(selectedDocumentAtom);
   const close = useCloseDocument();
   const blobState = useDocumentBlob(doc);
   const downloadBlob = useDocumentDownload(doc);
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [isVisible, setIsVisible] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsVisible(true), 30);
-    return () => clearTimeout(timer);
-  }, []);
+    if (prefersReducedMotion) {
+      setIsVisible(true);
+      return;
+    }
+    /* Two frames so the closed styles paint before the open transition runs. */
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setIsVisible(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [prefersReducedMotion]);
+
+  useEffect(
+    () => () => {
+      if (closeTimerRef.current != null) {
+        clearTimeout(closeTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const requestClose = useCallback(() => {
+    if (isClosing) {
+      return;
+    }
+    if (prefersReducedMotion) {
+      close();
+      return;
+    }
+    setIsClosing(true);
+    setIsVisible(false);
+    closeTimerRef.current = setTimeout(() => {
+      close();
+    }, CLOSE_MS);
+  }, [close, isClosing, prefersReducedMotion]);
 
   const handleDownload = useCallback(async () => {
     if (doc == null) {
@@ -33,10 +74,7 @@ export default function DocumentsPanel() {
     try {
       const url = await downloadBlob();
       if (url) {
-        triggerDownload(
-          url,
-          getDownloadFilename(doc.filename, doc.fileId, doc.source),
-        );
+        triggerDownload(url, getDownloadFilename(doc.filename, doc.fileId, doc.source));
         URL.revokeObjectURL(url);
       }
     } finally {
@@ -57,16 +95,25 @@ export default function DocumentsPanel() {
     .filter(Boolean)
     .join(' · ');
 
+  const open = isVisible && !isClosing;
+
   return (
-    <div className="cs-documents-panel bg-surface-primary flex h-full w-full flex-col">
+    <div
+      className={cn(
+        'cs-documents-panel bg-surface-primary flex h-full w-full flex-col will-change-transform motion-reduce:transition-none',
+        open
+          ? 'translate-x-0 opacity-100 transition-all ease-out'
+          : 'translate-x-8 opacity-0 transition-all ease-in rtl:-translate-x-8',
+      )}
+      style={{
+        transitionDuration: prefersReducedMotion ? '0ms' : open ? `${OPEN_MS}ms` : `${CLOSE_MS}ms`,
+      }}
+    >
       <div
         id="documents-viewer"
         role="region"
         aria-label={doc.filename}
-        className={cn(
-          'bg-surface-primary text-text-primary flex h-full w-full flex-col overflow-hidden shadow-2xl transition-all duration-300 motion-reduce:transition-none',
-          isVisible ? 'translate-x-0 opacity-100' : 'translate-x-5 opacity-0 rtl:-translate-x-5',
-        )}
+        className="bg-surface-primary text-text-primary flex h-full w-full flex-col overflow-hidden shadow-2xl"
       >
         <div className="border-border-light bg-surface-primary-alt flex h-[3.25rem] shrink-0 items-center justify-between gap-2 border-b p-2">
           <div className="min-w-0 flex-1 px-1">
@@ -92,7 +139,7 @@ export default function DocumentsPanel() {
               size="icon"
               variant="ghost"
               className="size-9"
-              onClick={close}
+              onClick={requestClose}
               aria-label={localize('com_ui_close')}
             >
               <X className="size-4" />
