@@ -23,9 +23,20 @@ async function _getResponse<T = unknown>(
 async function _post(url: string, data?: any, options?: AxiosRequestConfig) {
   const response = await axios.post(url, JSON.stringify(data), {
     ...options,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
   });
   return response.data;
+}
+
+async function _postResponse<T = unknown>(
+  url: string,
+  data?: any,
+  options?: AxiosRequestConfig,
+): Promise<AxiosResponse<T>> {
+  return await axios.post<T>(url, data != null ? JSON.stringify(data) : undefined, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+  });
 }
 
 async function _postMultiPart(url: string, formData: FormData, options?: AxiosRequestConfig) {
@@ -600,6 +611,7 @@ export default {
   get: _get,
   getResponse: _getResponse,
   post: _post,
+  postResponse: _postResponse,
   postMultiPart: _postMultiPart,
   postTTS: _postTTS,
   put: _put,

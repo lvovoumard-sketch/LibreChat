@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAtomValue } from 'jotai';
+import { Download, ExternalLink, X } from 'lucide-react';
 import { Button, Spinner, useMediaQuery } from '@librechat/client';
-import { Download, X } from 'lucide-react';
 import { formatBytes } from '~/components/Chat/Messages/Content/FilePreviewDialog';
-import { getDownloadFilename, triggerDownload } from '~/utils';
-import { useLocalize } from '~/hooks';
-import { cn } from '~/utils';
-import ViewerRouter from './ViewerRouter';
 import useDocumentBlob, { useDocumentDownload } from './useDocumentBlob';
+import { getDownloadFilename, triggerDownload } from '~/utils';
 import { useCloseDocument } from './useOpenDocument';
 import { selectedDocumentAtom } from './state';
+import ViewerRouter from './ViewerRouter';
+import { useLocalize } from '~/hooks';
+import { cn } from '~/utils';
 
-const OPEN_MS = 320;
 const CLOSE_MS = 260;
 
 export default function DocumentsPanel() {
@@ -102,12 +101,9 @@ export default function DocumentsPanel() {
       className={cn(
         'cs-documents-panel bg-surface-primary flex h-full w-full flex-col will-change-transform motion-reduce:transition-none',
         open
-          ? 'translate-x-0 opacity-100 transition-all ease-out'
-          : 'translate-x-8 opacity-0 transition-all ease-in rtl:-translate-x-8',
+          ? 'cs-documents-open translate-x-0 opacity-100 transition-all ease-out'
+          : 'cs-documents-close translate-x-8 opacity-0 transition-all ease-in rtl:-translate-x-8',
       )}
-      style={{
-        transitionDuration: prefersReducedMotion ? '0ms' : open ? `${OPEN_MS}ms` : `${CLOSE_MS}ms`,
-      }}
     >
       <div
         id="documents-viewer"
@@ -123,6 +119,20 @@ export default function DocumentsPanel() {
             <p className="text-text-tertiary truncate text-xs">{subtitle}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {doc.officeOnlineUrl ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9"
+                asChild
+                aria-label={localize('com_ui_doc_open_office_online')}
+              >
+                <a href={doc.officeOnlineUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="size-4" />
+                </a>
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="icon"

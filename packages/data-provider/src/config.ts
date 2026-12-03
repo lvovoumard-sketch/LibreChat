@@ -4129,6 +4129,11 @@ export type TStartupConfig = {
   serverDomain: string;
   /** Extra hostnames whose document links open in the Documents panel (plus DOMAIN_*). */
   documentLinkAllowedHosts?: string[];
+  /**
+   * SharePoint hosts whose file links open in the Documents panel
+   * (default: coverseal-my.sharepoint.com, coverseal.sharepoint.com).
+   */
+  sharePointDocumentHosts?: string[];
   emailLoginEnabled: boolean;
   registrationEnabled: boolean;
   socialLoginEnabled: boolean;

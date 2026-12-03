@@ -1452,6 +1452,19 @@ html {
   transition-timing-function: var(--resize-ease);
 }
 
+/* Coverseal Documents panel hook for glass/theme overrides in coverseal-theme.css */
+@utility cs-documents-panel {
+  --cs-documents-panel: 1;
+}
+
+@utility cs-documents-open {
+  transition-duration: 320ms;
+}
+
+@utility cs-documents-close {
+  transition-duration: 260ms;
+}
+
 .assistant-item {
   position: relative;
 }

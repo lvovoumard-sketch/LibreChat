@@ -65,3 +65,26 @@ export {
   DocumentProxyForbiddenError,
   DocumentProxyFetchError,
 } from './documents/documentProxy';
+export {
+  previewOneDriveFile,
+  resolveDriveItemFromShareUrl,
+  resolveDocAspxDriveItem,
+  assertSharePointPreviewUrl,
+  getSharePointDocumentHosts,
+  parseSharePointDocumentHosts,
+  DEFAULT_SHAREPOINT_DOCUMENT_HOSTS,
+  DEFAULT_ONEDRIVE_PREVIEW_MAX_BYTES,
+  OneDrivePreviewError,
+  toGraphShareId,
+  filenameFromSharePointUrl,
+  normalizeListItemUniqueId,
+  sitePathBeforeLayouts,
+  pickDriveItem,
+} from './documents/onedrivePreview';
+export type {
+  OneDrivePreviewResult,
+  OneDrivePreviewCode,
+  GraphDriveItem,
+  GraphFetch,
+  PreviewOneDriveFileParams,
+} from './documents/onedrivePreview';

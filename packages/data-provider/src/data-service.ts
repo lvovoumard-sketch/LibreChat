@@ -1253,6 +1253,24 @@ export const getRemoteFileConvertedPdf = async (url: string): Promise<AxiosRespo
   });
 };
 
+/** OneDrive / SharePoint file preview (Graph OBO + optional Gotenberg conversion). */
+export const getOneDrivePreview = async (
+  url: string,
+  options?: { convert?: boolean },
+): Promise<AxiosResponse> => {
+  return request.postResponse(
+    endpoints.fileOneDrivePreview(),
+    { url, convert: options?.convert !== false },
+    {
+      responseType: 'blob',
+      headers: {
+        Accept: 'application/pdf, application/octet-stream, */*',
+        'Content-Type': 'application/json',
+      },
+    },
+  );
+};
+
 export const getFileDownloadURL = async (
   userId: string,
   file_id: string,

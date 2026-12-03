@@ -3,6 +3,16 @@ import { strongDirection } from '@librechat/chat';
 import { PermissionTypes, Permissions, apiBaseUrl } from 'librechat-data-provider';
 import type { Element, ElementContent } from 'hast';
 import {
+  absoluteDocumentHref,
+  filenameFromDocumentHref,
+  isPreviewableDocumentHref,
+  parseOwnedFileFromHref,
+} from '~/components/Documents/documentLinks';
+import {
+  filenameFromSharePointHref,
+  isSharePointFileLink,
+} from '~/components/Documents/sharePointLinks';
+import {
   handleDoubleClick,
   triggerDownload,
   resolveInlineMedia,
@@ -10,18 +20,12 @@ import {
 } from '~/utils';
 import Mermaid, { MermaidErrorBoundary } from '~/components/Messages/Content/Mermaid';
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
-import { useCodeBlockContext, useMediaContext } from '~/Providers';
-import CodeBlock from '~/components/Messages/Content/CodeBlock';
 import DocumentLinkChip from '~/components/Documents/DocumentLinkChip';
-import {
-  absoluteDocumentHref,
-  filenameFromDocumentHref,
-  isPreviewableDocumentHref,
-  parseOwnedFileFromHref,
-} from '~/components/Documents/documentLinks';
-import { canPreviewDocument } from '~/components/Documents/kinds';
-import useHasAccess from '~/hooks/Roles/useHasAccess';
 import { useFileDownload, useGetStartupConfig } from '~/data-provider';
+import { useCodeBlockContext, useMediaContext } from '~/Providers';
+import { canPreviewDocument } from '~/components/Documents/kinds';
+import CodeBlock from '~/components/Messages/Content/CodeBlock';
+import useHasAccess from '~/hooks/Roles/useHasAccess';
 import { useLocalize } from '~/hooks';
 
 type TCodeProps = {
@@ -129,6 +133,7 @@ export const a: React.ElementType = memo(function MarkdownAnchor({ href, childre
   const localize = useLocalize();
   const { data: startupConfig } = useGetStartupConfig();
   const allowedHosts = startupConfig?.documentLinkAllowedHosts;
+  const sharePointHosts = startupConfig?.sharePointDocumentHosts;
 
   const {
     file_id = '',
@@ -153,6 +158,19 @@ export const a: React.ElementType = memo(function MarkdownAnchor({ href, childre
   /* Owned conversation file → Documents panel when previewable. */
   if (file_id && filename && canPreviewDocument(filename)) {
     return <DocumentLinkChip filename={filename} fileId={file_id} userId={user?.id} />;
+  }
+
+  /* OneDrive / SharePoint file links → Documents panel (Graph OBO preview).
+   * CommonMark keeps balanced parentheses in destinations, so Doc.aspx
+   * `file=…(version 2)….pptx` links arrive intact (incl. %7B sourcedoc). */
+  if (!file_id || !filename) {
+    const absoluteSp = absoluteDocumentHref(href) ?? href;
+    if (isSharePointFileLink(absoluteSp, sharePointHosts)) {
+      const spName = filenameFromSharePointHref(absoluteSp);
+      return (
+        <DocumentLinkChip filename={spName} onedriveUrl={absoluteSp} officeOnlineUrl={absoluteSp} />
+      );
+    }
   }
 
   /* Agent/MCP (or absolute) document links on same origin / allowlisted hosts. */

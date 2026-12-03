@@ -122,6 +122,21 @@ function buildPreLoginPayload() {
             .split(':')[0],
       )
       .filter(Boolean),
+    sharePointDocumentHosts: (
+      process.env.SHAREPOINT_DOCUMENT_HOSTS ||
+      'coverseal-my.sharepoint.com,coverseal.sharepoint.com'
+    )
+      .split(',')
+      .map((part) => part.trim().toLowerCase())
+      .filter(Boolean)
+      .map(
+        (host) =>
+          host
+            .replace(/^https?:\/\//, '')
+            .split('/')[0]
+            .split(':')[0],
+      )
+      .filter(Boolean),
     emailLoginEnabled,
     registrationEnabled: !ldap?.enabled && isEnabled(process.env.ALLOW_REGISTRATION),
     socialLoginEnabled: isEnabled(process.env.ALLOW_SOCIAL_LOGIN),

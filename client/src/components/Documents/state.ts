@@ -15,6 +15,13 @@ export type SelectedDocument = {
    * `/api/files/remote` — never from the browser directly.
    */
   remoteUrl?: string;
+  /**
+   * SharePoint / OneDrive file URL. Fetched via authenticated
+   * `POST /api/files/onedrive/preview` (Graph OBO), never from the browser.
+   */
+  onedriveUrl?: string;
+  /** Original Office Online link shown as a secondary action. */
+  officeOnlineUrl?: string;
   shareId?: string;
   deliveryPath?: string;
 };

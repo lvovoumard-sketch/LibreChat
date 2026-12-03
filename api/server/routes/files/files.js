@@ -30,7 +30,11 @@ const {
   officePdfCacheKey,
   fetchAllowlistedDocument,
   getDocumentProxyAllowedHosts,
+  previewOneDriveFile,
+  OneDrivePreviewError,
+  getSharePointDocumentHosts,
 } = require('@librechat/api');
+const { resolveRequestGraphToken } = require('~/server/services/resolveRequestGraphToken');
 const {
   isUUID,
   FileSources,
@@ -464,6 +468,70 @@ router.get('/code/download/:session_id/:fileId', async (req, res) => {
  * sweep (5min) since this runs per-request, not per-instance. */
 const PREVIEW_LAZY_SWEEP_CUTOFF_MS = 2 * 60 * 1000;
 const DOCUMENT_PDF_CONVERT_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Preview a OneDrive / SharePoint file via Graph OBO.
+ * Body: { url: string, convert?: boolean }
+ *
+ * @route POST /files/onedrive/preview
+ */
+router.post('/onedrive/preview', async (req, res) => {
+  try {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!rawUrl) {
+      return res.status(400).json({ code: 'invalid_url', message: 'Missing url' });
+    }
+    const convert = req.body?.convert !== false;
+    const scopes =
+      process.env.SHAREPOINT_PICKER_GRAPH_SCOPE?.trim() || 'Files.Read.All Sites.Read.All';
+
+    const tokenResult = await resolveRequestGraphToken(req, res, scopes);
+    if (!tokenResult.ok) {
+      return res.status(tokenResult.status).json(tokenResult.body);
+    }
+
+    const result = await previewOneDriveFile({
+      url: rawUrl,
+      accessToken: tokenResult.accessToken,
+      convert,
+      maxBytes: DOCUMENT_PDF_CONVERT_MAX_BYTES,
+      allowedHosts: getSharePointDocumentHosts(),
+    });
+
+    res.setHeader('Content-Type', result.contentType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', getContentDisposition(cleanFileName(result.filename)));
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.setHeader(
+      'X-File-Metadata',
+      encodeURIComponent(
+        JSON.stringify({
+          filename: result.filename,
+          type: result.contentType,
+          driveItemId: result.driveItemId,
+          converted: result.converted,
+        }),
+      ),
+    );
+    return res.send(result.buffer);
+  } catch (error) {
+    if (error instanceof OneDrivePreviewError || error?.name === 'OneDrivePreviewError') {
+      logger.warn(
+        `[/files/onedrive/preview] ${error.code}: ${error.message}`,
+        getSafeErrorMetadata(error),
+      );
+      return res.status(error.status || 500).json({
+        code: error.code,
+        message: error.message,
+        error_description: error.error_description || error.message,
+      });
+    }
+    logger.error('[/files/onedrive/preview] Error:', getSafeErrorMetadata(error));
+    return res.status(500).json({
+      code: 'graph_error',
+      message: 'Failed to preview OneDrive file',
+    });
+  }
+});
 
 /**
  * Authenticated proxy for Documents links that are not owned file_ids
