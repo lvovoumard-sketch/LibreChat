@@ -15,6 +15,11 @@ export type SelectedDocument = {
    * `/api/files/remote` — never from the browser directly.
    */
   remoteUrl?: string;
+  /**
+   * SharePoint/OneDrive file URL. Preview bytes come from
+   * POST /api/files/onedrive/preview (the user's Graph token), not the remote proxy.
+   */
+  oneDriveUrl?: string;
   shareId?: string;
   deliveryPath?: string;
 };

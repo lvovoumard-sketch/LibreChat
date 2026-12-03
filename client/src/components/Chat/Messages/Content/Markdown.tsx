@@ -1,5 +1,6 @@
-import React, { memo, useRef, useEffect } from 'react';
+import React, { memo, useMemo, useRef, useEffect } from 'react';
 import { FADE_HYDRATION_THRESHOLD } from '@librechat/chat/components';
+import { protectSharePointMarkdownLinks } from 'librechat-data-provider';
 import { getRemarkPlugins, getRehypePlugins, getMarkdownComponents } from './markdownConfig';
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
 import MarkdownErrorBoundary from './MarkdownErrorBoundary';
@@ -16,6 +17,7 @@ const Markdown = memo(function Markdown({ content = '', isLatestMessage }: TCont
   const { isSubmitting = false } = useMessage();
   const smoothStreaming = useSmoothStreaming();
   const LaTeXParsing = useLaTeXParsing();
+  const rendered = useMemo(() => protectSharePointMarkdownLinks(content), [content]);
   const rehypeModules = useRehypeModules(content);
   const isInitializing = content === '';
 
@@ -50,9 +52,9 @@ const Markdown = memo(function Markdown({ content = '', isLatestMessage }: TCont
   }
 
   return (
-    <MarkdownErrorBoundary content={content} codeExecution={true}>
+    <MarkdownErrorBoundary content={rendered} codeExecution={true}>
       <MarkdownBlocks
-        content={content}
+        content={rendered}
         streaming={streaming}
         remarkPlugins={getRemarkPlugins(LaTeXParsing)}
         rehypePlugins={getRehypePlugins(rehypeModules)}

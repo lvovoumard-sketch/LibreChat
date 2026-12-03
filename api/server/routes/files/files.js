@@ -30,6 +30,9 @@ const {
   officePdfCacheKey,
   fetchAllowlistedDocument,
   getDocumentProxyAllowedHosts,
+  createOneDrivePreview,
+  OneDrivePreviewError,
+  OPENID_EXPIRY_BUFFER_SECONDS,
 } = require('@librechat/api');
 const {
   isUUID,
@@ -42,6 +45,7 @@ const {
   isAssistantsEndpoint,
   hasActivePiiPatterns,
   mergeFileConfig,
+  resolveSharePointDocumentHosts,
 } = require('librechat-data-provider');
 const {
   filterFile,
@@ -61,6 +65,8 @@ const { hasCapability } = require('~/server/middleware/roles/capabilities');
 const { getRoleByName } = require('~/models');
 const { checkPermission } = require('~/server/services/PermissionService');
 const { cleanFileName, getContentDisposition } = require('~/server/utils/files');
+const { getGraphApiToken, GraphOboError } = require('~/server/services/GraphTokenService');
+const { refreshOpenIDSession } = require('~/server/services/OpenIDSessionRefresh');
 const { Readable } = require('stream');
 const { getLogStores } = require('~/cache');
 const db = require('~/models');
@@ -521,6 +527,168 @@ router.get('/remote/converted-pdf', async (req, res) => {
     return sendConvertedPdf(res, pdf, doc.filename);
   } catch (error) {
     return handleConversionError(res, error, '[/files/remote/converted-pdf]', req.query.url);
+  }
+});
+
+function isOpenIDAccessAssertionExpired(accessToken, expiresAtSeconds) {
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof expiresAtSeconds === 'number' && Number.isFinite(expiresAtSeconds)) {
+    return now >= expiresAtSeconds - OPENID_EXPIRY_BUFFER_SECONDS;
+  }
+  if (typeof accessToken !== 'string' || accessToken.split('.').length < 3) {
+    return false;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString());
+    if (typeof payload.exp === 'number') {
+      return now >= payload.exp - OPENID_EXPIRY_BUFFER_SECONDS;
+    }
+  } catch {
+    /* Opaque or malformed — Entra rejects a dead assertion as an OBO failure. */
+  }
+  return false;
+}
+
+function oneDrivePreviewError(code, message, status, errorDescription) {
+  const error = new OneDrivePreviewError(code, message, status, errorDescription);
+  return error;
+}
+
+function sendOneDrivePreviewError(res, error) {
+  if (error instanceof OneDrivePreviewError || error?.name === 'OneDrivePreviewError') {
+    logger.warn(`[/files/onedrive/preview] ${error.code}`);
+    const body = { code: error.code, message: error.message };
+    if (error.code === 'obo_failed' && error.error_description) {
+      body.error_description = error.error_description;
+    }
+    const status = error.status >= 400 && error.status < 600 ? error.status : 500;
+    return res.status(status).json(body);
+  }
+  if (error instanceof GraphOboError || error?.name === 'GraphOboError') {
+    const description = error.error_description || error.message;
+    logger.warn('[/files/onedrive/preview] obo_failed');
+    return res.status(403).json({
+      code: 'obo_failed',
+      message: description || 'Graph OBO exchange failed',
+      error_description: description,
+    });
+  }
+  const name = error?.name;
+  if (
+    name === 'GotenbergUnavailableError' ||
+    name === 'LibreOfficeUnavailableError' ||
+    name === 'GotenbergConversionError' ||
+    name === 'LibreOfficeConversionError'
+  ) {
+    return handleConversionError(res, error, '[/files/onedrive/preview]', 'onedrive');
+  }
+  logger.error('[/files/onedrive/preview]', getSafeErrorMetadata(error));
+  return res.status(500).json({ code: 'graph_failed', message: 'Could not open this file' });
+}
+
+/**
+ * LibreChat OpenID assertion → Graph token. A missing or expired session is
+ * `reauthenticate`; an IdP rejection is `obo_failed` and keeps error_description.
+ */
+async function readGraphAccessToken(req, res) {
+  if (!req.user?.openidId || req.user.provider !== 'openid') {
+    throw oneDrivePreviewError(
+      'reauthenticate',
+      'Your Microsoft session expired. Sign in again.',
+      401,
+    );
+  }
+
+  let accessToken =
+    req.user.federatedTokens?.access_token || req.session?.openidTokens?.accessToken;
+  let expiresAtSeconds =
+    req.user.federatedTokens?.expires_at || req.session?.openidTokens?.accessTokenExpiresAt;
+  if (!accessToken) {
+    throw oneDrivePreviewError(
+      'reauthenticate',
+      'Your Microsoft session expired. Sign in again.',
+      401,
+    );
+  }
+
+  if (isOpenIDAccessAssertionExpired(accessToken, expiresAtSeconds)) {
+    try {
+      const refreshed = await refreshOpenIDSession(req, res, req.user, 'access_token');
+      accessToken =
+        refreshed?.access_token ||
+        req.session?.openidTokens?.accessToken ||
+        req.user.federatedTokens?.access_token;
+      expiresAtSeconds =
+        refreshed?.expires_at ||
+        req.session?.openidTokens?.accessTokenExpiresAt ||
+        req.user.federatedTokens?.expires_at;
+    } catch (refreshError) {
+      logger.warn(
+        '[/files/onedrive/preview] OpenID refresh failed',
+        getSafeErrorMetadata(refreshError),
+      );
+      throw oneDrivePreviewError(
+        'reauthenticate',
+        'Your Microsoft session expired. Sign in again.',
+        401,
+      );
+    }
+  }
+
+  if (!accessToken || isOpenIDAccessAssertionExpired(accessToken, expiresAtSeconds)) {
+    throw oneDrivePreviewError(
+      'reauthenticate',
+      'Your Microsoft session expired. Sign in again.',
+      401,
+    );
+  }
+
+  const scopes = (process.env.GRAPH_API_SCOPES || 'https://graph.microsoft.com/.default').trim();
+  try {
+    const token = await getGraphApiToken(req.user, accessToken, scopes);
+    return token.access_token;
+  } catch (error) {
+    if (error instanceof GraphOboError || error?.name === 'GraphOboError') {
+      const description = error.error_description || error.message;
+      throw oneDrivePreviewError(
+        'obo_failed',
+        description || 'Graph OBO exchange failed',
+        403,
+        description,
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * Preview a SharePoint/OneDrive file with the signed-in user's Graph token.
+ * Office files are converted to PDF; PDF and CSV are returned as stored.
+ *
+ * @route POST /files/onedrive/preview
+ */
+router.post('/onedrive/preview', async (req, res) => {
+  try {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!rawUrl) {
+      return res.status(400).json({ code: 'not_a_file', message: 'Missing url' });
+    }
+    const accessToken = await readGraphAccessToken(req, res);
+    const preview = await createOneDrivePreview({
+      url: rawUrl,
+      accessToken,
+      hosts: resolveSharePointDocumentHosts(req.config?.fileConfig?.sharePointDocumentHosts),
+    });
+    if (preview.contentType.startsWith('text/csv')) {
+      res.setHeader('Content-Type', preview.contentType);
+      res.setHeader('Content-Disposition', getContentDisposition(cleanFileName(preview.filename)));
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.send(preview.buffer);
+    }
+    return sendConvertedPdf(res, preview.buffer, preview.filename);
+  } catch (error) {
+    return sendOneDrivePreviewError(res, error);
   }
 });
 

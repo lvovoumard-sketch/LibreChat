@@ -1253,6 +1253,20 @@ export const getRemoteFileConvertedPdf = async (url: string): Promise<AxiosRespo
   });
 };
 
+/** Graph-backed preview of a SharePoint/OneDrive file link (PDF, or CSV bytes). */
+export const getOneDrivePreview = async (url: string): Promise<AxiosResponse<Blob>> => {
+  return request.postResponse<Blob>(
+    endpoints.fileOneDrivePreview(),
+    { url },
+    {
+      responseType: 'blob',
+      headers: {
+        Accept: 'application/pdf, text/csv, application/json',
+      },
+    },
+  );
+};
+
 export const getFileDownloadURL = async (
   userId: string,
   file_id: string,

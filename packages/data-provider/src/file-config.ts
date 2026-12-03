@@ -710,6 +710,12 @@ export const fileConfigSchema = z.object({
   defaultLLMDeliveryPath: defaultLLMDeliveryPathSchema.optional(),
   legacyFileUploadUX: z.boolean().optional(),
   textFallbackWithoutTools: z.boolean().optional(),
+  /**
+   * SharePoint hosts whose file links open in the Documents panel.
+   * Each entry must be a `*.sharepoint.com` hostname. Omit to keep the defaults
+   * (`coverseal-my.sharepoint.com`, `coverseal.sharepoint.com`).
+   */
+  sharePointDocumentHosts: z.array(z.string().min(1).max(253)).max(32).optional(),
 });
 
 export type TFileConfig = z.infer<typeof fileConfigSchema>;

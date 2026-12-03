@@ -37,6 +37,8 @@ const initialize = async () => {
    *  route the way Express does. An exact comparison would push a
    *  trailing-slash request onto the upload quota instead. */
   const isUsagePath = (path) => path.replace(/\/+$/, '') === '/usage';
+  /** Read-only Graph preview. It must not consume the upload quota. */
+  const isOneDrivePreviewPath = (path) => path.replace(/\/+$/, '') === '/onedrive/preview';
 
   /** Apply rate limiters to all POST routes (excluding /speech which is handled
    *  above). `/usage` is a metadata touch, so it gets its own limiter rather
@@ -45,7 +47,7 @@ const initialize = async () => {
     if (req.method !== 'POST' || req.path.startsWith('/speech')) {
       return next();
     }
-    if (isUsagePath(req.path)) {
+    if (isUsagePath(req.path) || isOneDrivePreviewPath(req.path)) {
       return fileUsageLimiter(req, res, next);
     }
     return fileUploadIpLimiter(req, res, (err) => {

@@ -1,13 +1,13 @@
 import { Suspense } from 'react';
 import { Spinner } from '@librechat/client';
-import { lazyWithRecovery } from '~/lib/assets/lazy';
-import { useLocalize } from '~/hooks';
 import type { DocumentBlobState } from './useDocumentBlob';
+import UnavailableViewer from './viewers/UnavailableViewer';
+import MarkdownViewer from './viewers/MarkdownViewer';
+import { lazyWithRecovery } from '~/lib/assets/lazy';
 import ImageViewer from './viewers/ImageViewer';
 import TextViewer from './viewers/TextViewer';
-import MarkdownViewer from './viewers/MarkdownViewer';
 import CsvViewer from './viewers/CsvViewer';
-import UnavailableViewer from './viewers/UnavailableViewer';
+import { useLocalize } from '~/hooks';
 
 const PdfViewer = lazyWithRecovery(() => import('./viewers/PdfViewer'));
 const XlsxViewer = lazyWithRecovery(() => import('./viewers/XlsxViewer'));
@@ -36,7 +36,13 @@ export default function ViewerRouter({
     return <UnavailableViewer reason="tooLarge" />;
   }
   if (state.error || state.kind === false) {
-    return <UnavailableViewer reason={state.kind === false ? 'unsupported' : 'error'} />;
+    return (
+      <UnavailableViewer
+        reason={state.kind === false ? 'unsupported' : 'error'}
+        errorCode={state.errorCode}
+        errorDetail={state.errorDetail}
+      />
+    );
   }
   if (state.loading) {
     return <ViewerFallback converting={state.converting} />;

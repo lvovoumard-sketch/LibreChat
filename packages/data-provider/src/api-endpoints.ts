@@ -497,6 +497,8 @@ export const fileRemote = (url: string) =>
 /** Allowlisted remote office → PDF via Gotenberg. */
 export const fileRemoteConvertedPdf = (url: string) =>
   `${BASE_URL}/api/files/remote/converted-pdf?${new URLSearchParams({ url }).toString()}`;
+/** Signed-in user's OneDrive/SharePoint file, previewed through Graph. */
+export const fileOneDrivePreview = () => `${BASE_URL}/api/files/onedrive/preview`;
 export const fileConfig = () => `${BASE_URL}/api/files/config`;
 /** Owner-scoped usage touch so queued attachments outlive the upload-window TTL. */
 export const fileUsage = () => `${BASE_URL}/api/files/usage`;

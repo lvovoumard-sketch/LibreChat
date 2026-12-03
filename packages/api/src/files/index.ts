@@ -65,3 +65,9 @@ export {
   DocumentProxyForbiddenError,
   DocumentProxyFetchError,
 } from './documents/documentProxy';
+export {
+  createOneDrivePreview,
+  resolveOneDriveFile,
+  OneDrivePreviewError,
+  ONEDRIVE_PREVIEW_MAX_BYTES,
+} from './documents/oneDrive';

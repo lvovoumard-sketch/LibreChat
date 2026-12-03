@@ -1,7 +1,18 @@
 import React, { memo, useMemo, useRef, useEffect } from 'react';
 import { strongDirection } from '@librechat/chat';
-import { PermissionTypes, Permissions, apiBaseUrl } from 'librechat-data-provider';
+import {
+  PermissionTypes,
+  Permissions,
+  apiBaseUrl,
+  parseSharePointDocumentUrl,
+} from 'librechat-data-provider';
 import type { Element, ElementContent } from 'hast';
+import {
+  absoluteDocumentHref,
+  filenameFromDocumentHref,
+  isPreviewableDocumentHref,
+  parseOwnedFileFromHref,
+} from '~/components/Documents/documentLinks';
 import {
   handleDoubleClick,
   triggerDownload,
@@ -10,18 +21,12 @@ import {
 } from '~/utils';
 import Mermaid, { MermaidErrorBoundary } from '~/components/Messages/Content/Mermaid';
 import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
-import { useCodeBlockContext, useMediaContext } from '~/Providers';
-import CodeBlock from '~/components/Messages/Content/CodeBlock';
 import DocumentLinkChip from '~/components/Documents/DocumentLinkChip';
-import {
-  absoluteDocumentHref,
-  filenameFromDocumentHref,
-  isPreviewableDocumentHref,
-  parseOwnedFileFromHref,
-} from '~/components/Documents/documentLinks';
-import { canPreviewDocument } from '~/components/Documents/kinds';
-import useHasAccess from '~/hooks/Roles/useHasAccess';
 import { useFileDownload, useGetStartupConfig } from '~/data-provider';
+import { useCodeBlockContext, useMediaContext } from '~/Providers';
+import { canPreviewDocument } from '~/components/Documents/kinds';
+import CodeBlock from '~/components/Messages/Content/CodeBlock';
+import useHasAccess from '~/hooks/Roles/useHasAccess';
 import { useLocalize } from '~/hooks';
 
 type TCodeProps = {
@@ -149,6 +154,18 @@ export const a: React.ElementType = memo(function MarkdownAnchor({ href, childre
 
   const { refetch: downloadFile } = useFileDownload(user?.id ?? '', file_id, { direct: false });
   const props: { target?: string; onClick?: React.MouseEventHandler } = { target: '_blank' };
+
+  /* SharePoint / OneDrive file → Documents panel (Graph preview), including sub-agent replies. */
+  const sharePoint = parseSharePointDocumentUrl(href, startupConfig?.sharePointDocumentHosts);
+  if (sharePoint) {
+    return (
+      <DocumentLinkChip
+        filename={sharePoint.filename}
+        oneDriveUrl={sharePoint.url}
+        officeUrl={sharePoint.url}
+      />
+    );
+  }
 
   /* Owned conversation file → Documents panel when previewable. */
   if (file_id && filename && canPreviewDocument(filename)) {

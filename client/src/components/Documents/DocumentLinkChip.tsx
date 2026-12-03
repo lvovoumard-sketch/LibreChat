@@ -1,15 +1,20 @@
 import { memo, useCallback } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { FilePreview, getFileType } from '@librechat/chat/components';
-import { useLocalize } from '~/hooks';
-import { cn } from '~/utils';
 import useOpenDocument from './useOpenDocument';
 import { getDocumentViewerKind } from './kinds';
+import { useLocalize } from '~/hooks';
+import { cn } from '~/utils';
 
 type DocumentLinkChipProps = {
   filename: string;
   fileId?: string;
   userId?: string;
   remoteUrl?: string;
+  /** Graph preview URL. Opens in the Documents panel. */
+  oneDriveUrl?: string;
+  /** Original Office Online URL for the secondary link. */
+  officeUrl?: string;
   type?: string;
   className?: string;
 };
@@ -22,6 +27,8 @@ function DocumentLinkChip({
   fileId,
   userId,
   remoteUrl,
+  oneDriveUrl,
+  officeUrl,
   type,
   className,
 }: DocumentLinkChipProps) {
@@ -30,22 +37,32 @@ function DocumentLinkChip({
   const kind = getDocumentViewerKind(filename, type);
   const fileType = getFileType(type || mimeGuess(filename));
 
+  let resolvedId = filename;
+  if (fileId) {
+    resolvedId = fileId;
+  } else if (oneDriveUrl) {
+    resolvedId = `onedrive:${oneDriveUrl}`;
+  } else if (remoteUrl) {
+    resolvedId = `remote:${remoteUrl}`;
+  }
+
   const onOpen = useCallback(() => {
     openDocument({
-      fileId: fileId || (remoteUrl ? `remote:${remoteUrl}` : filename),
+      fileId: resolvedId,
       filename,
       userId,
       type: type || mimeGuess(filename),
-      remoteUrl,
+      remoteUrl: oneDriveUrl ? undefined : remoteUrl,
+      oneDriveUrl,
     });
-  }, [fileId, filename, openDocument, remoteUrl, type, userId]);
+  }, [filename, oneDriveUrl, openDocument, remoteUrl, resolvedId, type, userId]);
 
   if (kind === false) {
     return null;
   }
 
   return (
-    <span className={cn('my-1 inline-flex max-w-full', className)}>
+    <span className={cn('my-1 inline-flex max-w-full items-center gap-1', className)}>
       <button
         type="button"
         onClick={onOpen}
@@ -61,6 +78,19 @@ function DocumentLinkChip({
           <span className="text-text-tertiary block truncate text-xs">{fileType.title}</span>
         </span>
       </button>
+      {officeUrl ? (
+        <a
+          href={officeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={localize('com_ui_doc_open_office_online')}
+          title={localize('com_ui_doc_open_office_online')}
+          className="border-border-light text-text-secondary hover:bg-surface-active hover:text-text-primary focus-visible:ring-text-primary focus-visible:ring-offset-surface-primary inline-flex shrink-0 items-center gap-1 rounded-xl border px-2 py-1 text-xs whitespace-nowrap focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-hidden"
+        >
+          <ExternalLink className="size-3.5" aria-hidden />
+          {localize('com_ui_doc_open_office_online')}
+        </a>
+      ) : null}
     </span>
   );
 }

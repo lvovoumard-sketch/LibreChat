@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import supersub from 'remark-supersub';
 import ReactMarkdown from 'react-markdown';
+import { protectSharePointMarkdownLinks } from 'librechat-data-provider';
 import type { PluggableList } from 'unified';
 import {
   code,
@@ -28,10 +29,11 @@ import { remarkApproxTilde } from '~/utils';
 
 const MarkdownLite = memo(
   ({ content = '', codeExecution = true }: { content?: string; codeExecution?: boolean }) => {
+    const rendered = useMemo(() => protectSharePointMarkdownLinks(content), [content]);
     const rehypePlugins: PluggableList = toRehypePlugins(useRehypeModules(content));
 
     return (
-      <MarkdownErrorBoundary content={content} codeExecution={codeExecution}>
+      <MarkdownErrorBoundary content={rendered} codeExecution={codeExecution}>
         <ArtifactProvider>
           <CodeBlockProvider>
             <ReactMarkdown
@@ -65,7 +67,7 @@ const MarkdownLite = memo(
                 }
               }
             >
-              {content}
+              {rendered}
             </ReactMarkdown>
           </CodeBlockProvider>
         </ArtifactProvider>
