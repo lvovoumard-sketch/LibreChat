@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { Button, Spinner, useMediaQuery } from '@librechat/client';
-import { Download, X } from 'lucide-react';
+import { AppWindow, Download, ExternalLink, RefreshCw, X } from 'lucide-react';
 import { formatBytes } from '~/components/Chat/Messages/Content/FilePreviewDialog';
 import { getDownloadFilename, triggerDownload } from '~/utils';
 import { useLocalize } from '~/hooks';
@@ -86,6 +86,8 @@ export default function DocumentsPanel() {
     return null;
   }
 
+  const isOneDrive = Boolean(doc.oneDriveUrl);
+  const editUrl = blobState.webUrl || doc.oneDriveUrl || null;
   const subtitle = [
     doc.type?.split('/').pop()?.toUpperCase() ||
       doc.filename.split('.').pop()?.toUpperCase() ||
@@ -123,6 +125,49 @@ export default function DocumentsPanel() {
             <p className="text-text-tertiary truncate text-xs">{subtitle}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {isOneDrive && editUrl ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9"
+                asChild
+                title={localize('com_ui_doc_edit_in_office')}
+                aria-label={localize('com_ui_doc_edit_in_office')}
+              >
+                <a href={editUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="size-4" />
+                </a>
+              </Button>
+            ) : null}
+            {isOneDrive && blobState.officeProtocolUri ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9"
+                asChild
+                title={localize('com_ui_doc_open_in_app')}
+                aria-label={localize('com_ui_doc_open_in_app')}
+              >
+                <a href={blobState.officeProtocolUri}>
+                  <AppWindow className="size-4" />
+                </a>
+              </Button>
+            ) : null}
+            {isOneDrive ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9"
+                onClick={() => blobState.refresh()}
+                title={localize('com_ui_doc_refresh')}
+                aria-label={localize('com_ui_doc_refresh')}
+              >
+                <RefreshCw className="size-4" />
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="icon"
@@ -146,6 +191,11 @@ export default function DocumentsPanel() {
             </Button>
           </div>
         </div>
+        {blobState.updatedBanner ? (
+          <div className="bg-surface-secondary text-text-secondary border-border-light border-b px-3 py-1.5 text-xs">
+            {blobState.updatedBanner}
+          </div>
+        ) : null}
         <div className="bg-surface-primary relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <ViewerRouter state={blobState} filename={doc.filename} />
         </div>

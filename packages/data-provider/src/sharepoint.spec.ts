@@ -1,4 +1,10 @@
-import { protectSharePointMarkdownLinks, sharePointLinksInMarkdown } from './sharepoint';
+import {
+  didOneDriveEtagChange,
+  officeDesktopProtocolUri,
+  protectSharePointMarkdownLinks,
+  sharePointLinksInMarkdown,
+  shouldUseOfficeEmbedPreview,
+} from './sharepoint';
 
 const SAMPLE_URL =
   'https://coverseal-my.sharepoint.com/personal/l_voumard_coverseal_com/_layouts/15/Doc.aspx?sourcedoc=%7BC603BA82-9B56-4A99-98BC-35ED34F7DE4D%7D&file=OpenRouter%20-%20r%C3%B4le%20cl%C3%A9%20pour%20l%27%C3%A9quipe%20IT%20(version%202)%20-%202026-12-03.pptx&action=edit&mobileredirect=true';
@@ -47,5 +53,32 @@ describe('protectSharePointMarkdownLinks', () => {
 
     expect(protectedMarkdown).toBe(`[voir le détail](<${SAMPLE_URL}>)`);
     expect(sharePointLinksInMarkdown(protectedMarkdown)[0]?.url).toBe(SAMPLE_URL);
+  });
+});
+
+describe('OneDrive embed helpers', () => {
+  it('prefers Office embed for Office/PDF and not for csv', () => {
+    expect(shouldUseOfficeEmbedPreview('pptx')).toBe(true);
+    expect(shouldUseOfficeEmbedPreview('pdf')).toBe(true);
+    expect(shouldUseOfficeEmbedPreview('csv')).toBe(false);
+  });
+
+  it('detects eTag changes for refresh', () => {
+    expect(didOneDriveEtagChange('"a"', '"b"')).toBe(true);
+    expect(didOneDriveEtagChange('"a"', '"a"')).toBe(false);
+    expect(didOneDriveEtagChange(null, '"a"')).toBe(false);
+  });
+
+  it('builds desktop Office protocol URIs', () => {
+    expect(officeDesktopProtocolUri('pptx', 'https://tenant.sharepoint.com/x.pptx')).toBe(
+      'ms-powerpoint:ofe|u|https://tenant.sharepoint.com/x.pptx',
+    );
+    expect(officeDesktopProtocolUri('docx', 'https://tenant.sharepoint.com/x.docx')).toBe(
+      'ms-word:ofe|u|https://tenant.sharepoint.com/x.docx',
+    );
+    expect(officeDesktopProtocolUri('xlsx', 'https://tenant.sharepoint.com/x.xlsx')).toBe(
+      'ms-excel:ofe|u|https://tenant.sharepoint.com/x.xlsx',
+    );
+    expect(officeDesktopProtocolUri('pdf', 'https://tenant.sharepoint.com/x.pdf')).toBeNull();
   });
 });

@@ -31,6 +31,9 @@ const {
   fetchAllowlistedDocument,
   getDocumentProxyAllowedHosts,
   createOneDrivePreview,
+  createOneDriveEmbedPreview,
+  getOneDriveItemMeta,
+  downloadOneDriveOriginal,
   OneDrivePreviewError,
   OPENID_EXPIRY_BUFFER_SECONDS,
 } = require('@librechat/api');
@@ -661,15 +664,114 @@ async function readGraphAccessToken(req, res) {
   }
 }
 
+function readOneDriveUrl(req) {
+  return typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+}
+
+function oneDriveHosts(req) {
+  return resolveSharePointDocumentHosts(req.config?.fileConfig?.sharePointDocumentHosts);
+}
+
 /**
- * Preview a SharePoint/OneDrive file with the signed-in user's Graph token.
+ * Official Microsoft Office Online embed URL (Graph POST …/preview).
+ * Short-lived getUrl — never cache. Client falls back to /onedrive/preview on failure.
+ *
+ * @route POST /files/onedrive/embed
+ */
+router.post('/onedrive/embed', async (req, res) => {
+  try {
+    const rawUrl = readOneDriveUrl(req);
+    if (!rawUrl) {
+      return res.status(400).json({ code: 'not_a_file', message: 'Missing url' });
+    }
+    const accessToken = await readGraphAccessToken(req, res);
+    const embed = await createOneDriveEmbedPreview({
+      url: rawUrl,
+      accessToken,
+      hosts: oneDriveHosts(req),
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      getUrl: embed.getUrl,
+      webUrl: embed.webUrl,
+      driveId: embed.driveId,
+      itemId: embed.itemId,
+      eTag: embed.eTag,
+      filename: embed.filename,
+      extension: embed.extension,
+      lastModifiedDateTime: embed.lastModifiedDateTime,
+      lastModifiedByName: embed.lastModifiedByName,
+      officeProtocolUri: embed.officeProtocolUri,
+    });
+  } catch (error) {
+    return sendOneDrivePreviewError(res, error);
+  }
+});
+
+/**
+ * Lightweight eTag / last-modified poll for an open OneDrive document.
+ *
+ * @route POST /files/onedrive/meta
+ */
+router.post('/onedrive/meta', async (req, res) => {
+  try {
+    const rawUrl = readOneDriveUrl(req);
+    if (!rawUrl) {
+      return res.status(400).json({ code: 'not_a_file', message: 'Missing url' });
+    }
+    const driveId = typeof req.body?.driveId === 'string' ? req.body.driveId.trim() : '';
+    const itemId = typeof req.body?.itemId === 'string' ? req.body.itemId.trim() : '';
+    const accessToken = await readGraphAccessToken(req, res);
+    const meta = await getOneDriveItemMeta({
+      url: rawUrl,
+      accessToken,
+      hosts: oneDriveHosts(req),
+      driveId: driveId || undefined,
+      itemId: itemId || undefined,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(meta);
+  } catch (error) {
+    return sendOneDrivePreviewError(res, error);
+  }
+});
+
+/**
+ * Original SharePoint/OneDrive file bytes (not a converted PDF).
+ *
+ * @route POST /files/onedrive/download
+ */
+router.post('/onedrive/download', async (req, res) => {
+  try {
+    const rawUrl = readOneDriveUrl(req);
+    if (!rawUrl) {
+      return res.status(400).json({ code: 'not_a_file', message: 'Missing url' });
+    }
+    const accessToken = await readGraphAccessToken(req, res);
+    const file = await downloadOneDriveOriginal({
+      url: rawUrl,
+      accessToken,
+      hosts: oneDriveHosts(req),
+    });
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', getContentDisposition(cleanFileName(file.filename)));
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.send(file.buffer);
+  } catch (error) {
+    return sendOneDrivePreviewError(res, error);
+  }
+});
+
+/**
+ * Gotenberg / PDF fallback preview for SharePoint/OneDrive files.
  * Office files are converted to PDF; PDF and CSV are returned as stored.
  *
  * @route POST /files/onedrive/preview
  */
 router.post('/onedrive/preview', async (req, res) => {
   try {
-    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    const rawUrl = readOneDriveUrl(req);
     if (!rawUrl) {
       return res.status(400).json({ code: 'not_a_file', message: 'Missing url' });
     }
@@ -677,7 +779,7 @@ router.post('/onedrive/preview', async (req, res) => {
     const preview = await createOneDrivePreview({
       url: rawUrl,
       accessToken,
-      hosts: resolveSharePointDocumentHosts(req.config?.fileConfig?.sharePointDocumentHosts),
+      hosts: oneDriveHosts(req),
     });
     if (preview.contentType.startsWith('text/csv')) {
       res.setHeader('Content-Type', preview.contentType);

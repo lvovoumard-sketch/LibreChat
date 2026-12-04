@@ -28,5 +28,11 @@ export const documentsPanelOpenAtom = atom(false);
 
 export const selectedDocumentAtom = atom<SelectedDocument | null>(null);
 
+/**
+ * Bumped when an agent reply (re)links the currently open OneDrive file so the
+ * Documents panel reloads the official Office embed immediately.
+ */
+export const oneDriveRefreshNonceAtom = atom(0);
+
 /** Max bytes loaded into a viewer (Pi 5 / Docker memory). Larger files get download-only. */
 export const DOCUMENT_PREVIEW_MAX_BYTES = 25 * 1024 * 1024;

@@ -260,3 +260,52 @@ export function protectSharePointMarkdownLinks(markdown: string): string {
   const parts = markdown.split(/(```[\s\S]*?```|`[^`\n]*`)/g);
   return parts.map((part, index) => (index % 2 === 1 ? part : rewritePlainLinks(part))).join('');
 }
+
+/** Office formats that should try Graph `POST …/preview` before Gotenberg. */
+export function shouldUseOfficeEmbedPreview(extension: string | undefined): boolean {
+  const ext = (extension ?? '').toLowerCase().replace(/^\./, '');
+  return (
+    ext === 'pdf' ||
+    ext === 'docx' ||
+    ext === 'doc' ||
+    ext === 'xlsx' ||
+    ext === 'xls' ||
+    ext === 'xlsm' ||
+    ext === 'pptx' ||
+    ext === 'ppt'
+  );
+}
+
+/** True when the Graph eTag changed between two snapshots. */
+export function didOneDriveEtagChange(
+  previous: string | null | undefined,
+  next: string | null | undefined,
+): boolean {
+  if (!previous || !next) {
+    return false;
+  }
+  return previous !== next;
+}
+
+/** Desktop Office protocol URI (`ms-word:ofe|u|…`) for "Open in app". */
+export function officeDesktopProtocolUri(
+  extension: string | undefined,
+  webUrl: string,
+): string | null {
+  if (!webUrl) {
+    return null;
+  }
+  const ext = (extension ?? '').toLowerCase().replace(/^\./, '');
+  let scheme: string | null = null;
+  if (ext === 'docx' || ext === 'doc' || ext === 'odt') {
+    scheme = 'ms-word';
+  } else if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm' || ext === 'ods') {
+    scheme = 'ms-excel';
+  } else if (ext === 'pptx' || ext === 'ppt' || ext === 'odp') {
+    scheme = 'ms-powerpoint';
+  }
+  if (!scheme) {
+    return null;
+  }
+  return `${scheme}:ofe|u|${webUrl}`;
+}

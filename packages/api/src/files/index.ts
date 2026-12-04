@@ -78,7 +78,15 @@ export {
 } from './documents/documentProxy';
 export {
   createOneDrivePreview,
+  createOneDriveEmbedPreview,
+  getOneDriveItemMeta,
+  downloadOneDriveOriginal,
   resolveOneDriveFile,
   OneDrivePreviewError,
   ONEDRIVE_PREVIEW_MAX_BYTES,
+  DEFAULT_OFFICE_PREVIEW_FRAME_SRC,
+  resolveOfficePreviewFrameSrc,
+  officeDesktopProtocolUri,
+  didOneDriveEtagChange,
+  shouldUseOfficeEmbedPreview,
 } from './documents/oneDrive';

@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { logger } from '@librechat/data-schemas';
+import { resolveOfficePreviewFrameSrc } from '../files/documents/oneDrive';
 import { parseEnvSwitch } from './env';
 import { isEnabled } from '../utils';
 
@@ -83,11 +84,23 @@ function scriptSources(scriptExtras: string[], allowWasm: boolean): string[] {
  * `'unsafe-inline'`, which would block every `<style>` element injected at runtime by
  * the app shell and by third-party components that cannot know our nonce.
  */
+function frameSources(env: NodeJS.ProcessEnv): string[] {
+  const officeHosts = resolveOfficePreviewFrameSrc(env.OFFICE_PREVIEW_FRAME_SRC);
+  const base = ["'self'", 'blob:', 'data:', 'about:', ...officeHosts];
+  /* When restricted, only Office/SharePoint embed hosts (plus self/blob) may frame.
+   * Otherwise keep the broad `https:` allowlist for Sandpack / MCP / picker iframes. */
+  if (parseEnvSwitch('CSP_FRAME_SRC_RESTRICT', env.CSP_FRAME_SRC_RESTRICT, false)) {
+    return base;
+  }
+  return [...base, 'https:'];
+}
+
 function defaultDirectives(
   scriptExtras: string[],
   frameAncestors: string[],
   allowWasm: boolean,
   allowDataWorkers: boolean,
+  env: NodeJS.ProcessEnv = process.env,
 ): CspDirective[] {
   return [
     ['default-src', ["'self'"]],
@@ -100,7 +113,7 @@ function defaultDirectives(
     ['font-src', ["'self'", 'data:']],
     ['connect-src', ["'self'", 'https:', 'wss:']],
     ['media-src', ["'self'", 'data:', 'blob:']],
-    ['frame-src', ["'self'", 'https:', 'blob:', 'data:', 'about:']],
+    ['frame-src', frameSources(env)],
     /* `data:` is required by Monaco's default CDN loader, which bootstraps its
      * workers from a data: URL; without it the artifact editor silently drops to
      * running worker tasks on the UI thread. */
@@ -167,6 +180,7 @@ export function buildCspDirectives(env: NodeJS.ProcessEnv = process.env): CspDir
     frameAncestors.length > 0 ? frameAncestors : ["'self'"],
     parseEnvSwitch('CSP_ALLOW_WASM', env.CSP_ALLOW_WASM, true),
     parseEnvSwitch('CSP_ALLOW_DATA_WORKERS', env.CSP_ALLOW_DATA_WORKERS, true),
+    env,
   );
 
   for (const [directive, envName] of Object.entries(SOURCE_EXTRA_ENV)) {

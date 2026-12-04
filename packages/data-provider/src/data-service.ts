@@ -1253,7 +1253,7 @@ export const getRemoteFileConvertedPdf = async (url: string): Promise<AxiosRespo
   });
 };
 
-/** Graph-backed preview of a SharePoint/OneDrive file link (PDF, or CSV bytes). */
+/** Graph-backed Gotenberg/PDF fallback preview of a SharePoint/OneDrive file. */
 export const getOneDrivePreview = async (url: string): Promise<AxiosResponse<Blob>> => {
   return request.postResponse<Blob>(
     endpoints.fileOneDrivePreview(),
@@ -1262,6 +1262,59 @@ export const getOneDrivePreview = async (url: string): Promise<AxiosResponse<Blo
       responseType: 'blob',
       headers: {
         Accept: 'application/pdf, text/csv, application/json',
+      },
+    },
+  );
+};
+
+export type OneDriveEmbedResponse = {
+  getUrl: string;
+  webUrl: string;
+  driveId: string;
+  itemId: string;
+  eTag: string;
+  filename: string;
+  extension: string;
+  lastModifiedDateTime?: string;
+  lastModifiedByName?: string;
+  officeProtocolUri?: string | null;
+};
+
+export type OneDriveMetaResponse = {
+  driveId: string;
+  itemId: string;
+  eTag: string;
+  filename: string;
+  webUrl: string;
+  lastModifiedDateTime?: string;
+  lastModifiedByName?: string;
+  extension: string;
+  officeProtocolUri?: string | null;
+};
+
+/** Official Microsoft Office Online embed URL (short-lived; do not cache). */
+export const getOneDriveEmbed = async (url: string): Promise<OneDriveEmbedResponse> => {
+  return request.post(endpoints.fileOneDriveEmbed(), { url });
+};
+
+/** Lightweight eTag poll for an open OneDrive document. */
+export const getOneDriveMeta = async (params: {
+  url: string;
+  driveId?: string;
+  itemId?: string;
+}): Promise<OneDriveMetaResponse> => {
+  return request.post(endpoints.fileOneDriveMeta(), params);
+};
+
+/** Original SharePoint/OneDrive file download (not a converted PDF). */
+export const getOneDriveDownload = async (url: string): Promise<AxiosResponse<Blob>> => {
+  return request.postResponse<Blob>(
+    endpoints.fileOneDriveDownload(),
+    { url },
+    {
+      responseType: 'blob',
+      headers: {
+        Accept: 'application/octet-stream, application/json',
       },
     },
   );

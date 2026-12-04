@@ -1,5 +1,11 @@
 import type { GraphFetch, GraphResponseLike } from './oneDrive';
-import { resolveOneDriveFile } from './oneDrive';
+import {
+  createOneDriveEmbedPreview,
+  didOneDriveEtagChange,
+  officeDesktopProtocolUri,
+  resolveOneDriveFile,
+  shouldUseOfficeEmbedPreview,
+} from './oneDrive';
 
 const SAMPLE_URL =
   'https://coverseal-my.sharepoint.com/personal/l_voumard_coverseal_com/_layouts/15/Doc.aspx?sourcedoc=%7BC603BA82-9B56-4A99-98BC-35ED34F7DE4D%7D&file=OpenRouter%20-%20r%C3%B4le%20cl%C3%A9%20pour%20l%27%C3%A9quipe%20IT%20(version%202)%20-%202026-12-03.pptx&action=edit&mobileredirect=true';
@@ -94,5 +100,67 @@ describe('resolveOneDriveFile Doc.aspx', () => {
     expect(calls.at(-1)).toBe(
       'https://graph.microsoft.com/v1.0/drives/drive-1/items/item-1/content',
     );
+  });
+});
+
+describe('OneDrive Office embed helpers', () => {
+  it('chooses embed vs Gotenberg by extension', () => {
+    expect(shouldUseOfficeEmbedPreview('pptx')).toBe(true);
+    expect(shouldUseOfficeEmbedPreview('pdf')).toBe(true);
+    expect(shouldUseOfficeEmbedPreview('csv')).toBe(false);
+  });
+
+  it('detects eTag changes for the refresh poll', () => {
+    expect(didOneDriveEtagChange('"a"', '"b"')).toBe(true);
+    expect(didOneDriveEtagChange('"a"', '"a"')).toBe(false);
+    expect(didOneDriveEtagChange(undefined, '"a"')).toBe(false);
+  });
+
+  it('builds desktop Office protocol URIs', () => {
+    expect(officeDesktopProtocolUri('pptx', 'https://x/a.pptx')).toBe(
+      'ms-powerpoint:ofe|u|https://x/a.pptx',
+    );
+    expect(officeDesktopProtocolUri('docx', 'https://x/a.docx')).toBe('ms-word:ofe|u|https://x/a.docx');
+    expect(officeDesktopProtocolUri('xlsx', 'https://x/a.xlsx')).toBe(
+      'ms-excel:ofe|u|https://x/a.xlsx',
+    );
+  });
+
+  it('requests Graph preview and returns getUrl without caching side effects', async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = [];
+    const fetchGraph: GraphFetch = async (url, init) => {
+      calls.push({ url, method: init.method, body: init.body });
+      if (url.includes('/shares/')) {
+        return jsonResponse(200, {
+          id: 'item-1',
+          name: FILE_NAME,
+          eTag: '"etag-1"',
+          webUrl: 'https://coverseal-my.sharepoint.com/:p:/r/file.pptx',
+          parentReference: { driveId: 'drive-1' },
+        });
+      }
+      if (url.endsWith('/preview') && init.method === 'POST') {
+        expect(init.body).toBe('{}');
+        return jsonResponse(200, {
+          getUrl: 'https://coverseal-my.sharepoint.com/_layouts/15/embed.aspx?uniqueId=abc',
+        });
+      }
+      throw new Error(`unexpected Graph URL ${url}`);
+    };
+
+    const embed = await createOneDriveEmbedPreview({
+      url: SAMPLE_URL,
+      accessToken: 'graph-token',
+      fetchGraph,
+    });
+
+    expect(embed.getUrl).toContain('embed.aspx');
+    expect(embed.driveId).toBe('drive-1');
+    expect(embed.itemId).toBe('item-1');
+    expect(embed.eTag).toBe('"etag-1"');
+    expect(embed.officeProtocolUri).toBe(
+      'ms-powerpoint:ofe|u|https://coverseal-my.sharepoint.com/:p:/r/file.pptx',
+    );
+    expect(calls.some((c) => c.url.endsWith('/preview') && c.method === 'POST')).toBe(true);
   });
 });

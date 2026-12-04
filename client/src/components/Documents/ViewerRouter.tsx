@@ -4,6 +4,7 @@ import type { DocumentBlobState } from './useDocumentBlob';
 import UnavailableViewer from './viewers/UnavailableViewer';
 import MarkdownViewer from './viewers/MarkdownViewer';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
+import EmbedViewer from './viewers/EmbedViewer';
 import ImageViewer from './viewers/ImageViewer';
 import TextViewer from './viewers/TextViewer';
 import CsvViewer from './viewers/CsvViewer';
@@ -49,6 +50,12 @@ export default function ViewerRouter({
   }
 
   switch (state.kind) {
+    case 'officeEmbed':
+      return state.embedUrl ? (
+        <EmbedViewer url={state.embedUrl} title={filename} />
+      ) : (
+        <UnavailableViewer reason="error" />
+      );
     case 'image':
       return state.objectUrl ? (
         <ImageViewer url={state.objectUrl} alt={filename} />

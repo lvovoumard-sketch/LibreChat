@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
+import { useAtomValue } from 'jotai';
 import { useIsPartsPreview } from '@librechat/chat/react';
 import { sharePointLinksInMarkdown } from 'librechat-data-provider';
 import useOpenDocument from './useOpenDocument';
+import { selectedDocumentAtom } from './state';
 
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
@@ -11,8 +13,8 @@ function withoutCode(markdown: string): string {
 
 /**
  * Opens the Documents panel when the reply being generated first contains a
- * complete SharePoint PowerPoint link. A stored message does not, and neither
- * does the inert picture of a subagent row.
+ * complete SharePoint PowerPoint link. Calling openDocument again for the same
+ * OneDrive URL reloads the Office embed (see useOpenDocument).
  */
 export default function useRevealPowerPoint(
   content: string,
@@ -21,14 +23,20 @@ export default function useRevealPowerPoint(
 ) {
   const preview = useIsPartsPreview();
   const openDocument = useOpenDocument();
+  const selected = useAtomValue(selectedDocumentAtom);
   const generating = useRef(false);
-  const opened = useRef<string | null>(null);
+  const openedForGeneration = useRef<string | null>(null);
+  const wasSubmitting = useRef(false);
 
   if (preview || !isLatestMessage) {
     generating.current = false;
   } else if (isSubmitting) {
+    if (!wasSubmitting.current) {
+      openedForGeneration.current = null;
+    }
     generating.current = true;
   }
+  wasSubmitting.current = isSubmitting && isLatestMessage && !preview;
 
   useEffect(() => {
     if (preview || !isLatestMessage || !generating.current) {
@@ -37,15 +45,21 @@ export default function useRevealPowerPoint(
     const link = sharePointLinksInMarkdown(withoutCode(content)).find(
       (item) => item.extension === 'pptx',
     );
-    if (link == null || opened.current === link.url) {
+    if (link == null) {
       return;
     }
-    opened.current = link.url;
+
+    const alreadyOpenedThisReply = openedForGeneration.current === link.url;
+    if (alreadyOpenedThisReply && selected?.oneDriveUrl === link.url) {
+      return;
+    }
+
+    openedForGeneration.current = link.url;
     openDocument({
       fileId: `onedrive:${link.url}`,
       filename: link.filename,
       type: PPTX_MIME,
       oneDriveUrl: link.url,
     });
-  }, [content, isLatestMessage, isSubmitting, openDocument, preview]);
+  }, [content, isLatestMessage, isSubmitting, openDocument, preview, selected?.oneDriveUrl]);
 }
