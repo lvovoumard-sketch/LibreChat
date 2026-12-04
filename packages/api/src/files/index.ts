@@ -39,6 +39,17 @@ export * from './validation';
 export * from './text';
 export * from './list';
 export * from './access';
+export {
+  divertOversizedPdfAttachment,
+  divertOversizedPdfAttachments,
+  exceedsProviderPdfLimit,
+  formatOversizedPdfNote,
+  getProviderPdfMaxBytes,
+  getProviderPdfMaxMb,
+  OversizedPdfEmptyTextError,
+  DEFAULT_PROVIDER_PDF_MAX_MB,
+  PROVIDER_PDF_BASE64_SAFETY,
+} from './oversizedPdf';
 
 export { SpreadsheetBusyError } from './upload/errors';
 export { SpreadsheetLimitError } from './documents/workbook';

@@ -14,6 +14,7 @@ const {
   encodeAndFormatVideos,
   getTransactionsConfig,
   encodeAndFormatDocuments,
+  divertOversizedPdfAttachments,
   replayMessageAttachments,
   getLangfuseTraceMessageFields,
   isContentFilterError,
@@ -1777,6 +1778,10 @@ class BaseClient {
    * @returns {Promise<void>}
    */
   async addFileContextToMessage(message, attachments, fileConsumers) {
+    await divertOversizedPdfAttachments(attachments, {
+      req: this.options?.req,
+      getStrategyFunctions,
+    });
     const textAttachments = this.getTextContextAttachments(attachments, fileConsumers);
     const fileContext = await extractFileContext({
       attachments: textAttachments,
@@ -1812,6 +1817,11 @@ class BaseClient {
   }
 
   async processAttachments(message, attachments, fileConsumers, onMissingFile) {
+    await divertOversizedPdfAttachments(attachments, {
+      req: this.options?.req,
+      getStrategyFunctions,
+    });
+
     const categorizedAttachments = {
       images: [],
       videos: [],

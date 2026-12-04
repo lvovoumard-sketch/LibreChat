@@ -23,6 +23,7 @@ import {
 } from '../attachments';
 import { assertModelBoundContent } from '~/middleware/modelBoundContent';
 import { filterFilesByEndpointRuntimeConfig } from '~/files/filter';
+import { divertOversizedPdfAttachments } from '~/files/oversizedPdf';
 import { countTokens } from '~/utils/tokenizer';
 
 type ContentBlock = Exclude<BaseMessage['content'], string>[number];
@@ -138,6 +139,10 @@ export function createRunFileMessageEncoder(
   async function encode(files: TFile[], agentId: string): Promise<BaseMessage[]> {
     if (files.length === 0) return [];
     const { agent, params, sharedFiles, fileConfig, endpointConfig } = prepare(files, agentId);
+    await divertOversizedPdfAttachments(sharedFiles, {
+      req: deps.req,
+      getStrategyFunctions: deps.getStrategyFunctions,
+    });
     const images: TFile[] = [];
     const documents: TFile[] = [];
     const audios: TFile[] = [];

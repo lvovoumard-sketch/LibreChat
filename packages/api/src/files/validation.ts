@@ -1,5 +1,6 @@
 import { Providers } from '@librechat/agents';
 import { mbToBytes, isOpenAILikeProvider } from 'librechat-data-provider';
+import { getProviderPdfMaxBytes } from '~/files/oversizedPdf';
 
 export interface ValidationResult {
   isValid: boolean;
@@ -263,7 +264,7 @@ async function validateOpenAIPdf(
   fileSize: number,
   configuredFileSizeLimit?: number,
 ): Promise<PDFValidationResult> {
-  const providerLimit = mbToBytes(10);
+  const providerLimit = getProviderPdfMaxBytes();
   const effectiveLimit = configuredFileSizeLimit ?? providerLimit;
 
   if (fileSize > effectiveLimit) {

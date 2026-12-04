@@ -351,6 +351,11 @@ router.get('/', async function (req, res) {
       sharePointBaseUrl: process.env.SHAREPOINT_BASE_URL,
       sharePointPickerGraphScope: process.env.SHAREPOINT_PICKER_GRAPH_SCOPE,
       sharePointPickerSharePointScope: process.env.SHAREPOINT_PICKER_SHAREPOINT_SCOPE,
+      /** Max MB for native PDF send to providers; larger PDFs fall back to text extraction. */
+      providerPdfMaxMb: (() => {
+        const parsed = Number.parseFloat(process.env.PROVIDER_PDF_MAX_MB ?? '');
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+      })(),
       conversationImportMaxFileSize: process.env.CONVERSATION_IMPORT_MAX_FILE_SIZE_BYTES
         ? parseInt(process.env.CONVERSATION_IMPORT_MAX_FILE_SIZE_BYTES, 10)
         : 0,

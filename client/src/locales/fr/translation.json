@@ -396,6 +396,7 @@
   "com_generated_files": "Fichiers générés :",
   "com_hide_examples": "Masquer les exemples",
   "com_info_heic_converting": "Convertir les images HEIC en JPEG...",
+  "com_info_large_pdf_text_only": "Fichier volumineux : seul le texte sera analysé",
   "com_nav_2fa": "Authentification à deux facteurs (2FA)",
   "com_nav_account_settings": "Paramètres du compte",
   "com_nav_always_make_prod": "Toujours mettre les nouvelles versions de prompts en production",

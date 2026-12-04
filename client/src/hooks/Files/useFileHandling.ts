@@ -46,7 +46,7 @@ import {
   cancelFileSearchUpload,
   completeFileSearchUpload,
 } from './search';
-import { useGetFileConfig, useUploadFileMutation } from '~/data-provider';
+import { useGetFileConfig, useGetStartupConfig, useUploadFileMutation } from '~/data-provider';
 import useAgentUploadTarget from '~/hooks/Agents/useAgentUploadTarget';
 import useLocalize, { TranslationKeys } from '~/hooks/useLocalize';
 import { useChatSettings } from '~/Providers/ChatSettingsContext';
@@ -57,6 +57,9 @@ import { captureComposerDraft } from '~/utils/drafts';
 import { ephemeralAgentByConvoId } from '~/store';
 import useClientResize from './useClientResize';
 import useUpdateFiles from './useUpdateFiles';
+
+/** Matches server PROVIDER_PDF_BASE64_SAFETY — small headroom under the configured MB cap. */
+const PROVIDER_PDF_BASE64_SAFETY = 0.96;
 
 type UseFileHandling = {
   fileSetter?: FileSetter;
@@ -243,9 +246,12 @@ const useFileHandlingCore = (params: UseFileHandling | undefined, fileState: Fil
   const localize = useLocalize();
   const queryClient = useQueryClient();
   const { showToast } = useToastContext();
+  const { data: startupConfig } = useGetStartupConfig();
   const [errors, setErrors] = useState<string[]>([]);
   const { startUploadTimer, clearUploadTimer } = useDelayedUploadToast();
   const { files, setFiles, conversation, index = 0 } = fileState;
+  const providerPdfMaxMb = startupConfig?.providerPdfMaxMb ?? 10;
+  const providerPdfMaxBytes = Math.floor(providerPdfMaxMb * megabyte * PROVIDER_PDF_BASE64_SAFETY);
   const owner = useMemo(
     () => ({ index, fileSetter: params?.fileSetter }),
     [index, params?.fileSetter],
@@ -870,8 +876,23 @@ const useFileHandlingCore = (params: UseFileHandling | undefined, fileState: Fil
           size: originalFile.size,
         };
 
-        if (_toolResource != null && _toolResource !== '') {
-          initialExtendedFile.tool_resource = _toolResource;
+        let effectiveToolResource = _toolResource;
+        const isOversizedProviderPdf =
+          originalFile.type === 'application/pdf' &&
+          originalFile.size > providerPdfMaxBytes &&
+          (_toolResource == null || _toolResource === '');
+
+        if (isOversizedProviderPdf) {
+          effectiveToolResource = EToolResources.context;
+          showToast({
+            message: localize('com_info_large_pdf_text_only'),
+            status: 'warning',
+            duration: 5000,
+          });
+        }
+
+        if (effectiveToolResource != null && effectiveToolResource !== '') {
+          initialExtendedFile.tool_resource = effectiveToolResource;
         }
 
         // Add file immediately to show in UI

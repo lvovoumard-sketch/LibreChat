@@ -4165,6 +4165,8 @@ export type TStartupConfig = {
   sharePointBaseUrl?: string;
   sharePointPickerGraphScope?: string;
   sharePointPickerSharePointScope?: string;
+  /** Max MB for native PDF send; larger PDFs use text extraction (PROVIDER_PDF_MAX_MB). */
+  providerPdfMaxMb?: number;
   openidReuseTokens?: boolean;
   allowAccountDeletion: boolean;
   minPasswordLength?: number;
