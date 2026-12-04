@@ -931,6 +931,8 @@
   "com_ui_doc_edit_in_office": "Modifier dans Office",
   "com_ui_doc_open_in_app": "Ouvrir dans l'application",
   "com_ui_doc_refresh": "Actualiser",
+  "com_ui_doc_updated_by_assistant": "Mis à jour par l'assistant à {{0}}",
+  "com_ui_doc_open_modified": "Ouvrir le fichier modifié",
   "com_ui_doc_preview_reauth": "Reconnectez-vous pour ouvrir ce fichier SharePoint.",
   "com_ui_doc_preview_access_denied": "Vous n'avez pas accès à ce fichier.",
   "com_ui_doc_preview_not_found": "Ce fichier est introuvable.",

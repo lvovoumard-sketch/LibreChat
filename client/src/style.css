@@ -1452,6 +1452,20 @@ html {
   transition-timing-function: var(--resize-ease);
 }
 
+/* Documents panel marker. Theme CSS clears its surface; motion duration is the
+   open / close / reduced-motion state on data-motion. */
+@utility cs-documents-panel {
+  transition-duration: 320ms;
+}
+
+.cs-documents-panel[data-motion='close'] {
+  transition-duration: 260ms;
+}
+
+.cs-documents-panel[data-motion='off'] {
+  transition-duration: 0ms;
+}
+
 .assistant-item {
   position: relative;
 }

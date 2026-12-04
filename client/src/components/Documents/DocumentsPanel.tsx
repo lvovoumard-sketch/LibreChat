@@ -2,21 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { Button, Spinner, useMediaQuery } from '@librechat/client';
 import { AppWindow, Download, ExternalLink, RefreshCw, X } from 'lucide-react';
+import { modifiedFileOfferAtom, oneDriveAssistantBannerAtom, selectedDocumentAtom } from './state';
 import { formatBytes } from '~/components/Chat/Messages/Content/FilePreviewDialog';
+import useDocumentBlob, { useDocumentDownload } from './useDocumentBlob';
+import useOpenDocument, { useCloseDocument } from './useOpenDocument';
 import { getDownloadFilename, triggerDownload } from '~/utils';
+import useEditRefresh from './useEditRefresh';
+import ViewerRouter from './ViewerRouter';
 import { useLocalize } from '~/hooks';
 import { cn } from '~/utils';
-import ViewerRouter from './ViewerRouter';
-import useDocumentBlob, { useDocumentDownload } from './useDocumentBlob';
-import { useCloseDocument } from './useOpenDocument';
-import { selectedDocumentAtom } from './state';
 
-const OPEN_MS = 320;
 const CLOSE_MS = 260;
 
 export default function DocumentsPanel() {
   const localize = useLocalize();
   const doc = useAtomValue(selectedDocumentAtom);
+  const assistantBanner = useAtomValue(oneDriveAssistantBannerAtom);
+  const offer = useAtomValue(modifiedFileOfferAtom);
+  const openDocument = useOpenDocument();
+  useEditRefresh();
   const close = useCloseDocument();
   const blobState = useDocumentBlob(doc);
   const downloadBlob = useDocumentDownload(doc);
@@ -98,6 +102,12 @@ export default function DocumentsPanel() {
     .join(' · ');
 
   const open = isVisible && !isClosing;
+  let motion: 'open' | 'close' | 'off' = 'close';
+  if (prefersReducedMotion) {
+    motion = 'off';
+  } else if (open) {
+    motion = 'open';
+  }
 
   return (
     <div
@@ -107,9 +117,7 @@ export default function DocumentsPanel() {
           ? 'translate-x-0 opacity-100 transition-all ease-out'
           : 'translate-x-8 opacity-0 transition-all ease-in rtl:-translate-x-8',
       )}
-      style={{
-        transitionDuration: prefersReducedMotion ? '0ms' : open ? `${OPEN_MS}ms` : `${CLOSE_MS}ms`,
-      }}
+      data-motion={motion}
     >
       <div
         id="documents-viewer"
@@ -191,9 +199,26 @@ export default function DocumentsPanel() {
             </Button>
           </div>
         </div>
-        {blobState.updatedBanner ? (
+        {assistantBanner || blobState.updatedBanner ? (
           <div className="bg-surface-secondary text-text-secondary border-border-light border-b px-3 py-1.5 text-xs">
-            {blobState.updatedBanner}
+            {assistantBanner || blobState.updatedBanner}
+          </div>
+        ) : null}
+        {offer && offer.url !== doc.oneDriveUrl ? (
+          <div className="border-border-light bg-surface-secondary flex items-center border-b px-3 py-1.5">
+            <button
+              type="button"
+              className="text-text-primary text-xs font-medium underline"
+              onClick={() =>
+                openDocument({
+                  fileId: `onedrive:${offer.url}`,
+                  filename: offer.filename,
+                  oneDriveUrl: offer.url,
+                })
+              }
+            >
+              {localize('com_ui_doc_open_modified')}
+            </button>
           </div>
         ) : null}
         <div className="bg-surface-primary relative flex min-h-0 flex-1 flex-col overflow-hidden">

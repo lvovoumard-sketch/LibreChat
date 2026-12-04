@@ -34,5 +34,19 @@ export const selectedDocumentAtom = atom<SelectedDocument | null>(null);
  */
 export const oneDriveRefreshNonceAtom = atom(0);
 
+/** Shown briefly after an assistant edit reloads the open OneDrive preview. */
+export const oneDriveAssistantBannerAtom = atom<string | null>(null);
+
+/** Graph identity of the embed currently shown, used to tell edits of this file from another. */
+export const openOneDriveIdentityAtom = atom<{
+  url: string;
+  filename: string;
+  driveId: string | null;
+  itemId: string | null;
+} | null>(null);
+
+/** A tool result named a different file than the one on screen. */
+export const modifiedFileOfferAtom = atom<{ url: string; filename: string } | null>(null);
+
 /** Max bytes loaded into a viewer (Pi 5 / Docker memory). Larger files get download-only. */
 export const DOCUMENT_PREVIEW_MAX_BYTES = 25 * 1024 * 1024;

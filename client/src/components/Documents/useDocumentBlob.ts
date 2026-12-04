@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAtomValue } from 'jotai';
 import { isAxiosError } from 'axios';
+import { useAtomValue, useSetAtom } from 'jotai';
 import {
   dataService,
   didOneDriveEtagChange,
@@ -11,7 +11,11 @@ type OneDriveEmbedResponse = Awaited<ReturnType<typeof dataService.getOneDriveEm
 type OneDriveMetaResponse = Awaited<ReturnType<typeof dataService.getOneDriveMeta>>;
 import type { SelectedDocument } from './state';
 import { getDocumentViewerKind, mimeForKind, needsServerPdfConversion } from './kinds';
-import { DOCUMENT_PREVIEW_MAX_BYTES, oneDriveRefreshNonceAtom } from './state';
+import {
+  DOCUMENT_PREVIEW_MAX_BYTES,
+  oneDriveRefreshNonceAtom,
+  openOneDriveIdentityAtom,
+} from './state';
 import { logger } from '~/utils';
 
 export type DocumentBlobState = {
@@ -192,6 +196,7 @@ async function fetchFallbackBlob(
 export default function useDocumentBlob(doc: SelectedDocument | null): DocumentBlobState {
   const kind = viewerKind(doc);
   const refreshNonce = useAtomValue(oneDriveRefreshNonceAtom);
+  const setIdentity = useSetAtom(openOneDriveIdentityAtom);
   const [manualRefresh, setManualRefresh] = useState(0);
   const refresh = useCallback(() => setManualRefresh((n) => n + 1), []);
   const [state, setState] = useState<DocumentBlobState>(() => emptyState(kind, refresh));
@@ -240,10 +245,11 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
         return;
       }
       const mimeKind = fallbackKind === 'officeEmbed' ? 'convertedPdf' : fallbackKind;
-      const typed = new Blob([
-        raw,
-      ], {
-        type: mimeKind === false ? (doc.type ?? 'application/octet-stream') : mimeForKind(mimeKind, doc.type),
+      const typed = new Blob([raw], {
+        type:
+          mimeKind === false
+            ? (doc.type ?? 'application/octet-stream')
+            : mimeForKind(mimeKind, doc.type),
       });
       const needsUrl = fallbackKind === 'pdf' || fallbackKind === 'image';
       const needsText =
@@ -299,6 +305,12 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
           eTagRef.current = embed.eTag;
           driveIdRef.current = embed.driveId;
           itemIdRef.current = embed.itemId;
+          setIdentity({
+            url: doc.oneDriveUrl,
+            filename: doc.filename,
+            driveId: embed.driveId,
+            itemId: embed.itemId,
+          });
           setState({
             ...emptyState('officeEmbed', refresh),
             embedUrl: embed.getUrl,
@@ -333,7 +345,7 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
         clearTimeout(bannerTimerRef.current);
       }
     };
-  }, [doc, kind, refresh, refreshNonce, manualRefresh]);
+  }, [doc, kind, refresh, refreshNonce, manualRefresh, setIdentity]);
 
   /* eTag poll while an Office embed is open; pause when the tab is hidden. */
   useEffect(() => {
