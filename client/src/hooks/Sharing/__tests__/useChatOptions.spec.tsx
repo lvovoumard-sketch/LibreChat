@@ -38,6 +38,9 @@ const mockNewConversation = jest.fn();
 const mockSetConversation = jest.fn();
 const mockAnnounce = jest.fn();
 
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }),
+}));
 jest.mock('recoil', () => ({ useRecoilValue: () => mockState.conversation }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => mockClient.current }));
 jest.mock('react-router-dom', () => ({
@@ -60,6 +63,7 @@ jest.mock('~/Providers', () => ({
   useLiveAnnouncer: () => ({ announcePolite: mockAnnounce }),
 }));
 jest.mock('~/data-provider', () => ({
+  useGetStartupConfig: () => ({ data: undefined }),
   useGetConvoIdQuery: () => ({ data: mockState.cached }),
   useActiveJobs: () => ({ data: { activeJobIds: mockState.activeJobs } }),
   usePinConversationMutation: () => ({ mutate: mockPin }),

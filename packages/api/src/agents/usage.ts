@@ -64,6 +64,8 @@ function getCacheCreation1hTokens(usage: UsageMetadata, cacheCreation: number): 
 }
 
 interface RawProviderUsage {
+  /** OpenRouter `usage.cost` when the request asked for `usage: { include: true }`. */
+  cost?: unknown;
   /** Anthropic (direct and Vertex) */
   cache_creation?: {
     ephemeral_5m_input_tokens?: unknown;
@@ -84,6 +86,20 @@ interface ModelEndOutput {
     /** Bedrock's streamed `metadata` event */
     metadata?: { usage?: RawProviderUsage | null } | null;
   } | null;
+}
+
+/** A finite, non-negative provider cost. Strings are accepted because some gateways quote it. */
+function readProviderCost(value: unknown): number | undefined {
+  let amount = NaN;
+  if (typeof value === 'number') {
+    amount = value;
+  } else if (typeof value === 'string') {
+    amount = Number(value);
+  }
+  if (!Number.isFinite(amount) || amount < 0) {
+    return undefined;
+  }
+  return amount;
 }
 
 function getOneHourCacheWrites(usage?: RawProviderUsage | null): number {
@@ -117,22 +133,27 @@ export function getModelEndUsage(output?: ModelEndOutput | null): UsageMetadata 
     return undefined;
   }
   const metadata = output?.response_metadata;
+  const providerCostUSD =
+    readProviderCost(metadata?.usage?.cost) ?? readProviderCost(metadata?.metadata?.usage?.cost);
   const oneHour =
     getOneHourCacheWrites(metadata?.usage) || getOneHourCacheWrites(metadata?.metadata?.usage);
   const twelveHour = Number(
     metadata?.usage?.input_tokens_details?.cache_write_tokens_details?.ttl_12h_tokens,
   );
-  if (!(oneHour > 0) && !(twelveHour > 0)) {
+  if (providerCostUSD == null && !(oneHour > 0) && !(twelveHour > 0)) {
     return usage;
   }
   const writes = getCacheCreationTokens(usage);
   return {
     ...usage,
-    input_token_details: {
-      ...usage.input_token_details,
-      ...(oneHour > 0 && { cache_creation_1h: Math.min(oneHour, writes) }),
-      ...(twelveHour > 0 && { cache_creation_12h: Math.min(twelveHour, writes) }),
-    },
+    ...(providerCostUSD != null && { providerCostUSD }),
+    ...((oneHour > 0 || twelveHour > 0) && {
+      input_token_details: {
+        ...usage.input_token_details,
+        ...(oneHour > 0 && { cache_creation_1h: Math.min(oneHour, writes) }),
+        ...(twelveHour > 0 && { cache_creation_12h: Math.min(twelveHour, writes) }),
+      },
+    }),
   };
 }
 
@@ -1185,7 +1206,15 @@ export function createSubagentUsageSink(
     if (event?.usage == null) {
       return;
     }
-    const usage: UsageMetadata = { ...event.usage, usage_type: 'subagent' };
+    const reported = event.usage as UsageMetadata & { cost?: unknown };
+    const providerCostUSD =
+      readProviderCost(reported.providerCostUSD) ?? readProviderCost(reported.cost);
+    const usage: UsageMetadata = {
+      ...reported,
+      usage_type: 'subagent',
+      ...(providerCostUSD != null && { providerCostUSD }),
+    };
+    delete usage.cost;
     if (event.model != null && event.model !== '') {
       usage.model = event.model;
     }

@@ -16,6 +16,7 @@ import useSmoothStreaming from '~/hooks/Messages/useSmoothStreaming';
 import Error from '~/components/Messages/Content/Error';
 import { useLocalize, useOnline } from '~/hooks';
 import MarkdownLite from './MarkdownLite';
+import MessageCost from './MessageCost';
 import EditMessage from './EditMessage';
 import Markdown from './Markdown';
 import { cn } from '~/utils';
@@ -131,6 +132,7 @@ export const DisplayMessage = ({ text, isCreatedByUser, message, showCursor }: T
           {content}
         </div>
       </CollapsibleText>
+      {isCreatedByUser && message ? <MessageCost message={message} /> : null}
     </Container>
   );
 };

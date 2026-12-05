@@ -712,6 +712,9 @@ async function finalizeResumedTurn({
       requestMessage: userMessage
         ? sanitizeMessageForTransmit({
             ...userMessage,
+            ...(client?.turnCost
+              ? { metadata: { ...(userMessage.metadata ?? {}), turnCost: client.turnCost } }
+              : {}),
             conversationId,
             isCreatedByUser: true,
             // job.metadata.userMessage is persisted without files; carry the restored

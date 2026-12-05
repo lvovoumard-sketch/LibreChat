@@ -927,6 +927,12 @@ export interface MessageMethods {
     message: Partial<IMessage> & { newMessageId?: string },
     metadata?: { context?: string },
   ): Promise<Partial<IMessage>>;
+  /** Sets `metadata.turnCost` without replacing the rest of `metadata`. */
+  setMessageTurnCost(
+    userId: string,
+    messageId: string,
+    turnCost: { usd: number; approximate: boolean; parts: ReadonlyArray<Record<string, unknown>> },
+  ): Promise<void>;
   claimSubagentTaskResult(params: {
     userId: string;
     conversationId: string;
@@ -4533,6 +4539,18 @@ export function createMessageMethods(
       .lean<PrivateTextRead[]>();
   }
 
+  async function setMessageTurnCost(
+    userId: string,
+    messageId: string,
+    turnCost: { usd: number; approximate: boolean; parts: ReadonlyArray<Record<string, unknown>> },
+  ): Promise<void> {
+    const Message = mongoose.models.Message as Model<IMessage>;
+    await Message.updateOne(
+      { user: userId, messageId },
+      { $set: { 'metadata.turnCost': turnCost } },
+    );
+  }
+
   return {
     hasPersistedPrivateText,
     getPersistedPrivateTextId,
@@ -4544,6 +4562,7 @@ export function createMessageMethods(
     confirmBackgroundToolResultClaim,
     releaseBackgroundToolResultClaims,
     updateMessage,
+    setMessageTurnCost,
     recordSubagentTaskControlReceipt,
     getSubagentTaskControlReceipt,
     getSubagentTaskControlReplay,

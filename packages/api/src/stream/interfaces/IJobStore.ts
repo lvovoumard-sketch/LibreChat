@@ -867,6 +867,11 @@ export interface UsageMetadata {
   /** Authoritative display cost attached by the host before durable child persistence. */
   cost?: number;
   /**
+   * Provider-reported USD for this call (OpenRouter `usage.cost`). Display only.
+   * Billing keeps using the LibreChat rate tables; do not copy this onto `cost`.
+   */
+  providerCostUSD?: number;
+  /**
    * OpenAI-style cache token details.
    * Present for OpenAI models (GPT-4, o1, etc.)
    */

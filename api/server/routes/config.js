@@ -28,6 +28,7 @@ const {
   resolvePullRequestCapabilities,
   resolvePreLoginAppConfig,
   withSafePolicyLinks,
+  readMessageCostConfig,
 } = require('@librechat/api');
 const {
   DEFAULT_MCP_APP_CSP_LIMITS,
@@ -324,6 +325,7 @@ router.get('/', async function (req, res) {
       }
     }
 
+    const messageCost = readMessageCostConfig(process.env);
     /** @type {TStartupConfig} */
     const payload = {
       ...preLoginPayload,
@@ -348,6 +350,7 @@ router.get('/', async function (req, res) {
       sharePointDocumentHosts: resolveSharePointDocumentHosts(
         appConfig?.fileConfig?.sharePointDocumentHosts,
       ),
+      ...(messageCost.enabled ? { messageCost } : {}),
       sharePointBaseUrl: process.env.SHAREPOINT_BASE_URL,
       sharePointPickerGraphScope: process.env.SHAREPOINT_PICKER_GRAPH_SCOPE,
       sharePointPickerSharePointScope: process.env.SHAREPOINT_PICKER_SHAREPOINT_SCOPE,

@@ -4131,6 +4131,12 @@ export type TStartupConfig = {
   documentLinkAllowedHosts?: string[];
   /** SharePoint hosts whose file links open in the Documents panel. */
   sharePointDocumentHosts?: string[];
+  /** Per-message cost display. Absent when `SHOW_MESSAGE_COST` is off. */
+  messageCost?: {
+    enabled: boolean;
+    currency: 'USD' | 'EUR';
+    usdEurRate: number;
+  };
   emailLoginEnabled: boolean;
   registrationEnabled: boolean;
   socialLoginEnabled: boolean;

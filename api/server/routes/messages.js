@@ -37,6 +37,7 @@ const {
   resolveMessagesPageSize,
   awaitPageSize,
   withMessageToolCallPreviews,
+  backfillTurnCosts,
 } = require('@librechat/api');
 const subagentThreadTaskStore = require('~/server/services/Endpoints/agents/subagentThreadStore');
 const { getAppConfig } = require('~/server/services/Config');
@@ -51,6 +52,23 @@ const {
   prepareMessageRequestValidation,
 } = require('~/server/middleware');
 const db = require('~/models');
+
+/** Old conversations have no stored turn cost. Fill it once from their transactions. */
+async function attachTurnCosts(userId, messages) {
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return messages;
+  }
+  try {
+    return await backfillTurnCosts(messages, {
+      userId,
+      getTransactions: db.getTransactions,
+      setTurnCost: db.setMessageTurnCost,
+    });
+  } catch (error) {
+    logger.error('[messages] Failed to backfill turn cost', error);
+    return messages;
+  }
+}
 
 const retentionStore = { stampForcedRetention: db.stampForcedRetention };
 
@@ -189,7 +207,7 @@ router.get('/', async (req, res) => {
       }
       response = {
         ...messageResult.value,
-        messages: await previewToolCalls(messageResult.value.messages),
+        messages: await previewToolCalls(await attachTurnCosts(user, messageResult.value.messages)),
       };
     } else if (search) {
       const pageSize = await pageSizeRead;
@@ -572,7 +590,7 @@ router.get('/:conversationId', prepareMessageRequestValidation, async (req, res)
       throw messagesResult.error;
     }
 
-    const messages = messagesResult?.messages ?? [];
+    const messages = await attachTurnCosts(req.user.id, messagesResult?.messages ?? []);
     res.status(200).json(await previewToolCalls(messages));
   } catch (error) {
     logger.error('Error fetching messages:', error);

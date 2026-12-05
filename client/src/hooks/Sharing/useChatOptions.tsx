@@ -1,20 +1,24 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useRecoilValue } from 'recoil';
+import { useTranslation } from 'react-i18next';
 import { useToastContext } from '@librechat/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
+import { QueryKeys, isTurnCost } from 'librechat-data-provider';
 import { Pen, Pin, Trash, Archive, CopyPlus, ArchiveRestore } from 'lucide-react';
-import type { TConversation } from 'librechat-data-provider';
+import type { TConversation, TMessage, TurnCost } from 'librechat-data-provider';
 import type { ReactNode } from 'react';
 import type * as t from '~/common';
 import {
   useActiveJobs,
+  useGetStartupConfig,
   useGetConvoIdQuery,
   useArchiveConvoMutation,
   usePinConversationMutation,
   useDuplicateConversationMutation,
 } from '~/data-provider';
 import { findConvoInAllQueries, isTemporaryConversation, hasRealTitle } from '~/utils';
+import { conversationCostLabel } from '~/components/Chat/Messages/Content/MessageCost';
 import DeleteButton from '~/components/Conversations/ConvoOptions/DeleteButton';
 import { useLocalize, useNavigateToConvo, useNewConvo } from '~/hooks';
 import { useChatSettings } from '~/Providers/ChatSettingsContext';
@@ -57,6 +61,8 @@ export default function useChatOptions({
   readOnly?: boolean;
 }): UseChatOptionsResult {
   const localize = useLocalize();
+  const { i18n } = useTranslation();
+  const { data: startupConfig } = useGetStartupConfig();
   const navigate = useNavigate();
   const { showToast } = useToastContext();
   const { announcePolite } = useLiveAnnouncer();
@@ -204,7 +210,36 @@ export default function useChatOptions({
    *  organizing it would report success and show nowhere. */
   const canOrganize = !isTemporary;
 
+  const costConfig = startupConfig?.messageCost;
+  const messages = queryClient.getQueryData<TMessage[]>([QueryKeys.messages, conversationId]);
+  const costs: TurnCost[] = [];
+  if (costConfig?.enabled && Array.isArray(messages)) {
+    for (const message of messages) {
+      if (isTurnCost(message.metadata?.turnCost)) {
+        costs.push(message.metadata.turnCost);
+      }
+    }
+  }
+  const conversationCost =
+    costConfig?.enabled === true
+      ? conversationCostLabel(costs, {
+          currency: costConfig.currency,
+          rate: costConfig.usdEurRate,
+          locale: i18n.language,
+        })
+      : null;
+
   const items: t.MenuItemProps[] = [
+    ...(conversationCost
+      ? [
+          {
+            label: localize('com_ui_conversation_cost', { cost: conversationCost }),
+            hideOnClick: false,
+            onClick: () => {},
+          },
+          { separate: true },
+        ]
+      : []),
     ...exportShare.items,
     { separate: true },
     {

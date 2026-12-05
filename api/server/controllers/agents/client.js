@@ -27,6 +27,7 @@ const {
   isMemoryAgentEnabled,
   recordCollectedUsage,
   resolveRunUsageContext,
+  buildTurnCost,
   getScheduleMCPExecution,
   scheduleAsksEveryUse,
   createScheduledMCPPolicyRecorder,
@@ -3901,6 +3902,57 @@ class AgentClient extends BaseClient {
     if (result && updateStreamUsage) {
       this.usage = result;
     }
+    if (isEnabled(process.env.SHOW_MESSAGE_COST)) {
+      try {
+        await this.noteTurnUsage(context, collectedUsage);
+      } catch (err) {
+        logger.error('[AgentClient] Failed to store turn cost', getSafeErrorMetadata(err));
+      }
+    }
+  }
+
+  /**
+   * Rebuilds the user message's display cost from the calls recorded so far
+   * (the run, then title, activity labels and detached subagents).
+   * @param {string} context
+   * @param {UsageMetadata[]} usages
+   */
+  async noteTurnUsage(context, usages) {
+    if (!this._turnGroups) {
+      this._turnGroups = { run: null, extras: [] };
+    }
+    const group = { context, usages: Array.isArray(usages) ? usages : [] };
+    if (context === 'message' || context === 'abort') {
+      this._turnGroups.run = group;
+    } else if (context === 'title') {
+      this._turnGroups.extras = this._turnGroups.extras.filter((item) => item.context !== 'title');
+      this._turnGroups.extras.push(group);
+    } else {
+      this._turnGroups.extras.push(group);
+    }
+    const userId = this.user ?? this.options?.req?.user?.id;
+    const messageId = this.parentMessageId;
+    const groups = [
+      ...(this._turnGroups.run ? [this._turnGroups.run] : []),
+      ...this._turnGroups.extras,
+    ];
+    this.turnCost = buildTurnCost(
+      groups,
+      { getMultiplier: db.getMultiplier, getCacheMultiplier: db.getCacheMultiplier },
+      (usage) =>
+        typeof this.resolveAgentEndpointTokenConfig === 'function'
+          ? this.resolveAgentEndpointTokenConfig(usage)
+          : undefined,
+    );
+    if (!userId || !messageId || typeof db.setMessageTurnCost !== 'function') {
+      return;
+    }
+    /** Title and detached calls can finish beside the run. Each write reads the
+     *  latest total, and a rejected write must not drop the ones queued after it. */
+    this._turnChain = (this._turnChain ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => db.setMessageTurnCost(userId, messageId, this.turnCost));
+    await this._turnChain;
   }
 
   /**
@@ -4028,7 +4080,7 @@ class AgentClient extends BaseClient {
       endpointTokenConfig: options?.endpointTokenConfig,
       endpointTokenConfigByAgentId: options?.endpointTokenConfigByAgentId,
     };
-    return createDetachedSubagentUsageRecorder(
+    const record = createDetachedSubagentUsageRecorder(
       {
         spendTokens: db.spendTokens,
         spendStructuredTokens: db.spendStructuredTokens,
@@ -4044,6 +4096,12 @@ class AgentClient extends BaseClient {
       },
       { ...billing, balance, transactions },
     );
+    return async (usage) => {
+      await record(usage);
+      if (isEnabled(process.env.SHOW_MESSAGE_COST)) {
+        await this.noteTurnUsage('detached', [usage]);
+      }
+    };
   }
 
   /**
@@ -6355,9 +6413,13 @@ class AgentClient extends BaseClient {
           output_tokens = item.usage_metadata.output_tokens;
         }
 
+        const providerCost = Number(item.usage?.cost);
         return {
           input_tokens: input_tokens,
           output_tokens: output_tokens,
+          ...(Number.isFinite(providerCost) && providerCost >= 0
+            ? { providerCostUSD: providerCost }
+            : {}),
         };
       });
 

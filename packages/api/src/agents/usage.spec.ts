@@ -2006,6 +2006,28 @@ describe('getModelEndUsage', () => {
     }
   });
 
+  it('copies a non-negative OpenRouter cost onto providerCostUSD', () => {
+    const usage = getModelEndUsage({
+      usage_metadata,
+      response_metadata: { usage: { cost: 0.02 } },
+    });
+    expect(usage?.providerCostUSD).toBe(0.02);
+    expect(usage).not.toHaveProperty('cost');
+    expect(usage_metadata).not.toHaveProperty('providerCostUSD');
+    expect(
+      getModelEndUsage({
+        usage_metadata,
+        response_metadata: { metadata: { usage: { cost: '0.5' } } },
+      })?.providerCostUSD,
+    ).toBe(0.5);
+    expect(
+      getModelEndUsage({
+        usage_metadata,
+        response_metadata: { usage: { cost: -1 } },
+      }),
+    ).toBe(usage_metadata);
+  });
+
   it('returns the usage unchanged without a 1-hour breakdown', () => {
     expect(getModelEndUsage({ usage_metadata })).toBe(usage_metadata);
     expect(

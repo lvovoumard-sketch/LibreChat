@@ -3263,7 +3263,14 @@ const ResumableAgentController = async (req, res, next, initializeClient, addTit
             final: true,
             conversation,
             title: conversation.title,
-            requestMessage: sanitizeMessageForTransmit(userMessage),
+            requestMessage: sanitizeMessageForTransmit(
+              userMessage && client?.turnCost
+                ? {
+                    ...userMessage,
+                    metadata: { ...(userMessage.metadata ?? {}), turnCost: client.turnCost },
+                  }
+                : userMessage,
+            ),
             responseMessage: {
               ...response,
               ...(responseIsUnfinished && { unfinished: true }),

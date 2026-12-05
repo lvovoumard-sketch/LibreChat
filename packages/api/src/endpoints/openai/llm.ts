@@ -1269,6 +1269,15 @@ export function getOpenAILLMConfig({
     hasModelKwargs = true;
   }
 
+  /**
+   * OpenRouter returns `usage.cost` only when the request asks for it.
+   * `dropParams: ['usage']` keeps a gateway that rejects the field on the old path.
+   */
+  if (useOpenRouter && !dropParams?.includes('usage') && !dropParams?.includes('modelKwargs')) {
+    modelKwargs.usage = { include: true };
+    hasModelKwargs = true;
+  }
+
   hasModelKwargs =
     applyResponsesVerbosity({
       llmConfig,

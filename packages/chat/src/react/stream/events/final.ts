@@ -207,6 +207,18 @@ export default function useFinalHandler(ctx: EventHandlerContext): FinalHandler 
          * files fill in when the server response lacks them, and the persisted
          * (compacted) content is stamped with the indexes it streamed at so
          * index-keyed renders don't remount the settled message. */
+        const turnCost = requestMessage?.metadata?.turnCost;
+        if (turnCost != null && requestMessage?.messageId && finalMessages.length > 0) {
+          finalMessages = finalMessages.map((message) =>
+            message.messageId === requestMessage.messageId
+              ? {
+                  ...message,
+                  metadata: { ...(message.metadata ?? {}), turnCost },
+                }
+              : message,
+          );
+        }
+
         if (finalMessages.length > 0) {
           const currentMsgMap = new Map(currentMessages.map((m) => [m.messageId, m]));
           for (let i = 0; i < finalMessages.length; i++) {
