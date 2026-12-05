@@ -29,24 +29,18 @@ export const documentsPanelOpenAtom = atom(false);
 export const selectedDocumentAtom = atom<SelectedDocument | null>(null);
 
 /**
- * Bumped when an agent reply (re)links the currently open OneDrive file so the
- * Documents panel reloads the official Office embed immediately.
+ * Bumped to force a new Office embed URL (manual refresh, or the same file opened again).
  */
 export const oneDriveRefreshNonceAtom = atom(0);
 
-/** Shown briefly after an assistant edit reloads the open OneDrive preview. */
-export const oneDriveAssistantBannerAtom = atom<string | null>(null);
-
-/** Graph identity of the embed currently shown, used to tell edits of this file from another. */
-export const openOneDriveIdentityAtom = atom<{
-  url: string;
-  filename: string;
-  driveId: string | null;
-  itemId: string | null;
-} | null>(null);
-
-/** A tool result named a different file than the one on screen. */
-export const modifiedFileOfferAtom = atom<{ url: string; filename: string } | null>(null);
+/**
+ * Asks the open preview to compare eTags. `finish` may schedule one follow-up
+ * check; `send` does not.
+ */
+export const oneDriveCheckAtom = atom<{ id: number; reason: 'send' | 'finish' }>({
+  id: 0,
+  reason: 'send',
+});
 
 /** Max bytes loaded into a viewer (Pi 5 / Docker memory). Larger files get download-only. */
 export const DOCUMENT_PREVIEW_MAX_BYTES = 25 * 1024 * 1024;

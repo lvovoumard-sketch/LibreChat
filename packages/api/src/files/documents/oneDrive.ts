@@ -1,5 +1,7 @@
 import {
+  directOfficeFileUrl,
   isSharePointDocumentHost,
+  officeDesktopProtocolUri,
   parseSharePointDocumentUrl,
   resolveSharePointDocumentHosts,
 } from 'librechat-data-provider';
@@ -74,15 +76,19 @@ type DriveItem = {
   cTag?: string;
   size?: number;
   webUrl?: string;
+  webDavUrl?: string;
   lastModifiedDateTime?: string;
   lastModifiedBy?: { user?: { displayName?: string; email?: string } };
-  sharepointIds?: { listItemUniqueId?: string };
-  parentReference?: { driveId?: string };
+  sharepointIds?: { listItemUniqueId?: string; siteUrl?: string };
+  parentReference?: { driveId?: string; path?: string };
 };
 
-/** Item fields needed for Office embed + eTag polling. */
+/** Item fields needed to open and embed the file. */
 const ITEM_SELECT =
-  'id,name,eTag,cTag,size,webUrl,lastModifiedDateTime,lastModifiedBy,sharepointIds,parentReference';
+  'id,name,eTag,cTag,size,webUrl,webDavUrl,lastModifiedDateTime,lastModifiedBy,sharepointIds,parentReference';
+
+/** Lightweight check: did the open file change? */
+const META_SELECT = 'eTag,lastModifiedDateTime,lastModifiedBy';
 
 /** Default CSP frame-src hosts for Microsoft Office Online / SharePoint embed. */
 export const DEFAULT_OFFICE_PREVIEW_FRAME_SRC: readonly string[] = [
@@ -135,28 +141,7 @@ export function resolveOfficePreviewFrameSrc(
   return [...DEFAULT_OFFICE_PREVIEW_FRAME_SRC];
 }
 
-/** ms-word / ms-powerpoint / ms-excel protocol URI for "Open in app". */
-export function officeDesktopProtocolUri(
-  extension: string | undefined,
-  webUrl: string,
-): string | null {
-  if (!webUrl) {
-    return null;
-  }
-  const ext = (extension ?? '').toLowerCase().replace(/^\./, '');
-  let scheme: string | null = null;
-  if (ext === 'docx' || ext === 'doc' || ext === 'odt') {
-    scheme = 'ms-word';
-  } else if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm' || ext === 'ods') {
-    scheme = 'ms-excel';
-  } else if (ext === 'pptx' || ext === 'ppt' || ext === 'odp') {
-    scheme = 'ms-powerpoint';
-  }
-  if (!scheme) {
-    return null;
-  }
-  return `${scheme}:ofe|u|${webUrl}`;
-}
+export { officeDesktopProtocolUri, directOfficeFileUrl };
 
 /** True when the Graph eTag (or cTag fallback) changed between two snapshots. */
 export function didOneDriveEtagChange(
@@ -522,16 +507,30 @@ function lastModifiedByName(item: DriveItem): string | undefined {
   return name || undefined;
 }
 
-function toMeta(
-  item: DriveItem,
-  link: SharePointDocumentLink,
-): OneDriveItemMeta {
+function toMeta(item: DriveItem, link: SharePointDocumentLink): OneDriveItemMeta {
   const driveId = item.parentReference?.driveId;
   if (!driveId) {
     throw new OneDrivePreviewError('not_found', 'This file could not be found.', 404);
   }
   const filename = item.name?.trim() || link.filename;
   const webUrl = (typeof item.webUrl === 'string' && item.webUrl.trim()) || link.url;
+  let siteUrl = item.sharepointIds?.siteUrl?.trim();
+  if (!siteUrl) {
+    try {
+      const parsed = new URL(link.url);
+      const layouts = parsed.pathname.toLowerCase().indexOf('/_layouts');
+      const basePath = layouts > 0 ? parsed.pathname.slice(0, layouts) : '';
+      siteUrl = `${parsed.origin}${basePath}`;
+    } catch {
+      siteUrl = undefined;
+    }
+  }
+  const direct = directOfficeFileUrl({
+    webDavUrl: item.webDavUrl,
+    name: filename,
+    parentPath: item.parentReference?.path,
+    siteUrl,
+  });
   return {
     driveId,
     itemId: item.id,
@@ -541,7 +540,7 @@ function toMeta(
     lastModifiedDateTime: item.lastModifiedDateTime,
     lastModifiedByName: lastModifiedByName(item),
     extension: link.extension,
-    officeProtocolUri: officeDesktopProtocolUri(link.extension, webUrl),
+    officeProtocolUri: officeDesktopProtocolUri(link.extension, direct),
   };
 }
 
@@ -549,9 +548,7 @@ function toMeta(
  * Official Microsoft Office Online embed via Graph `POST .../preview`.
  * The returned `getUrl` is short-lived — never cache or log it.
  */
-export async function createOneDriveEmbedPreview(
-  args: ResolveArgs,
-): Promise<OneDriveEmbedPreview> {
+export async function createOneDriveEmbedPreview(args: ResolveArgs): Promise<OneDriveEmbedPreview> {
   const link = requireLink(args.url, args.hosts);
   if (!shouldUseOfficeEmbedPreview(link.extension)) {
     throw new OneDrivePreviewError(
@@ -614,16 +611,25 @@ export async function getOneDriveItemMeta(
     const body = await graphJson(
       fetchGraph,
       args.accessToken,
-      `${GRAPH_ORIGIN}/v1.0/drives/${encodeURIComponent(args.driveId)}/items/${encodeURIComponent(args.itemId)}?$select=${ITEM_SELECT}`,
+      `${GRAPH_ORIGIN}/v1.0/drives/${encodeURIComponent(args.driveId)}/items/${encodeURIComponent(args.itemId)}?$select=${META_SELECT}`,
     );
-    const item = asItem(body);
-    if (!item) {
+    const eTag = typeof body.eTag === 'string' ? body.eTag : '';
+    if (!eTag) {
       throw new OneDrivePreviewError('not_found', 'This file could not be found.', 404);
     }
-    if (!item.parentReference?.driveId) {
-      item.parentReference = { ...(item.parentReference ?? {}), driveId: args.driveId };
-    }
-    return toMeta(item, link);
+    const modified = body.lastModifiedBy as DriveItem['lastModifiedBy'] | undefined;
+    return {
+      driveId: args.driveId,
+      itemId: args.itemId,
+      eTag,
+      filename: link.filename,
+      webUrl: link.url,
+      lastModifiedDateTime:
+        typeof body.lastModifiedDateTime === 'string' ? body.lastModifiedDateTime : undefined,
+      lastModifiedByName: lastModifiedByName({ id: args.itemId, lastModifiedBy: modified }),
+      extension: link.extension,
+      officeProtocolUri: null,
+    };
   }
 
   const item = await resolveItem(fetchGraph, args.accessToken, link);

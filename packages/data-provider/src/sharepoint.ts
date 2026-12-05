@@ -287,25 +287,74 @@ export function didOneDriveEtagChange(
   return previous !== next;
 }
 
-/** Desktop Office protocol URI (`ms-word:ofe|u|…`) for "Open in app". */
+function officeScheme(extension: string | undefined): string | null {
+  const ext = (extension ?? '').toLowerCase().replace(/^\./, '');
+  if (ext === 'docx' || ext === 'doc' || ext === 'odt') {
+    return 'ms-word';
+  }
+  if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm' || ext === 'ods') {
+    return 'ms-excel';
+  }
+  if (ext === 'pptx' || ext === 'ppt' || ext === 'odp') {
+    return 'ms-powerpoint';
+  }
+  return null;
+}
+
+/**
+ * Direct file address for the desktop Office protocol.
+ * Prefer Graph `webDavUrl`. Otherwise join the site and `parentReference.path` + name.
+ * A Doc.aspx webUrl is not a file address and is not used.
+ */
+export function directOfficeFileUrl(input: {
+  webDavUrl?: string | null;
+  name?: string | null;
+  parentPath?: string | null;
+  siteUrl?: string | null;
+}): string | null {
+  const dav = input.webDavUrl?.trim();
+  if (dav && /^https:\/\//i.test(dav)) {
+    return dav;
+  }
+  const name = input.name?.trim();
+  const parent = input.parentPath?.trim() ?? '';
+  const site = input.siteUrl?.trim().replace(/\/+$/, '') ?? '';
+  if (!name || !parent || !site) {
+    return null;
+  }
+  const rootAt = parent.toLowerCase().indexOf('root:');
+  if (rootAt >= 0) {
+    let relative = parent.slice(rootAt + 'root:'.length);
+    if (!relative.startsWith('/')) {
+      relative = `/${relative}`;
+    }
+    return `${site}${relative.replace(/\/+$/, '')}/${name}`;
+  }
+  if (parent.startsWith('/personal/') || parent.startsWith('/sites/')) {
+    try {
+      const origin = new URL(site).origin;
+      const folder = parent.replace(/\/+$/, '');
+      return `${origin}${folder}/${name}`;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Desktop Office protocol URI (`ms-excel:ofe|u|…`) for "Open in app".
+ * `encodeURI` is applied to the file URL only, so spaces and accents are
+ * escaped and the `ms-*:ofe|u|` prefix stays literal.
+ */
 export function officeDesktopProtocolUri(
   extension: string | undefined,
-  webUrl: string,
+  fileUrl: string | null | undefined,
 ): string | null {
-  if (!webUrl) {
+  const scheme = officeScheme(extension);
+  const url = fileUrl?.trim();
+  if (!scheme || !url) {
     return null;
   }
-  const ext = (extension ?? '').toLowerCase().replace(/^\./, '');
-  let scheme: string | null = null;
-  if (ext === 'docx' || ext === 'doc' || ext === 'odt') {
-    scheme = 'ms-word';
-  } else if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm' || ext === 'ods') {
-    scheme = 'ms-excel';
-  } else if (ext === 'pptx' || ext === 'ppt' || ext === 'odp') {
-    scheme = 'ms-powerpoint';
-  }
-  if (!scheme) {
-    return null;
-  }
-  return `${scheme}:ofe|u|${webUrl}`;
+  return `${scheme}:ofe|u|${encodeURI(url)}`;
 }

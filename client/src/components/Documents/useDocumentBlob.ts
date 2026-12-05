@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue } from 'jotai';
 import {
   dataService,
   didOneDriveEtagChange,
@@ -11,11 +11,7 @@ type OneDriveEmbedResponse = Awaited<ReturnType<typeof dataService.getOneDriveEm
 type OneDriveMetaResponse = Awaited<ReturnType<typeof dataService.getOneDriveMeta>>;
 import type { SelectedDocument } from './state';
 import { getDocumentViewerKind, mimeForKind, needsServerPdfConversion } from './kinds';
-import {
-  DOCUMENT_PREVIEW_MAX_BYTES,
-  oneDriveRefreshNonceAtom,
-  openOneDriveIdentityAtom,
-} from './state';
+import { DOCUMENT_PREVIEW_MAX_BYTES, oneDriveCheckAtom, oneDriveRefreshNonceAtom } from './state';
 import { logger } from '~/utils';
 
 export type DocumentBlobState = {
@@ -70,8 +66,8 @@ type PreviewErrorBody = {
   error_description?: string;
 };
 
-const META_POLL_MS = 15_000;
 const UPDATED_BANNER_MS = 4_000;
+const FINISH_FOLLOW_UP_MS = 5_000;
 
 const FATAL_EMBED_CODES = new Set([
   'reauthenticate',
@@ -196,7 +192,7 @@ async function fetchFallbackBlob(
 export default function useDocumentBlob(doc: SelectedDocument | null): DocumentBlobState {
   const kind = viewerKind(doc);
   const refreshNonce = useAtomValue(oneDriveRefreshNonceAtom);
-  const setIdentity = useSetAtom(openOneDriveIdentityAtom);
+  const check = useAtomValue(oneDriveCheckAtom);
   const [manualRefresh, setManualRefresh] = useState(0);
   const refresh = useCallback(() => setManualRefresh((n) => n + 1), []);
   const [state, setState] = useState<DocumentBlobState>(() => emptyState(kind, refresh));
@@ -204,6 +200,7 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
   const driveIdRef = useRef<string | null>(null);
   const itemIdRef = useRef<string | null>(null);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const followUpRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -305,12 +302,6 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
           eTagRef.current = embed.eTag;
           driveIdRef.current = embed.driveId;
           itemIdRef.current = embed.itemId;
-          setIdentity({
-            url: doc.oneDriveUrl,
-            filename: doc.filename,
-            driveId: embed.driveId,
-            itemId: embed.itemId,
-          });
           setState({
             ...emptyState('officeEmbed', refresh),
             embedUrl: embed.getUrl,
@@ -345,76 +336,76 @@ export default function useDocumentBlob(doc: SelectedDocument | null): DocumentB
         clearTimeout(bannerTimerRef.current);
       }
     };
-  }, [doc, kind, refresh, refreshNonce, manualRefresh, setIdentity]);
+  }, [doc, kind, refresh, refreshNonce, manualRefresh]);
 
-  /* eTag poll while an Office embed is open; pause when the tab is hidden. */
+  /* Compare eTags when the user sends, and when the reply (including subagents) finishes. */
   useEffect(() => {
-    if (!doc?.oneDriveUrl || state.kind !== 'officeEmbed' || !state.embedUrl) {
+    if (check.id === 0 || !doc?.oneDriveUrl || kind !== 'officeEmbed') {
       return;
     }
-
+    const url = doc.oneDriveUrl;
     let cancelled = false;
-    let timer: ReturnType<typeof setInterval> | null = null;
 
-    const poll = async () => {
-      if (document.visibilityState === 'hidden' || cancelled) {
-        return;
+    const showBanner = (banner: string) => {
+      if (bannerTimerRef.current != null) {
+        clearTimeout(bannerTimerRef.current);
       }
+      bannerTimerRef.current = setTimeout(() => {
+        setState((prev) => ({ ...prev, updatedBanner: null }));
+      }, UPDATED_BANNER_MS);
+      return banner;
+    };
+
+    const run = async (scheduleFollowUp: boolean) => {
       try {
         const meta: OneDriveMetaResponse = await dataService.getOneDriveMeta({
-          url: doc.oneDriveUrl!,
+          url,
           driveId: driveIdRef.current ?? undefined,
           itemId: itemIdRef.current ?? undefined,
         });
-        if (cancelled) {
-          return;
-        }
-        if (!didOneDriveEtagChange(eTagRef.current, meta.eTag)) {
+        if (cancelled || !didOneDriveEtagChange(eTagRef.current, meta.eTag)) {
           return;
         }
         eTagRef.current = meta.eTag;
-        driveIdRef.current = meta.driveId;
-        itemIdRef.current = meta.itemId;
-        const embed = await dataService.getOneDriveEmbed(doc.oneDriveUrl!);
+        driveIdRef.current = meta.driveId || driveIdRef.current;
+        itemIdRef.current = meta.itemId || itemIdRef.current;
+        const embed = await dataService.getOneDriveEmbed(url);
         if (cancelled) {
           return;
         }
         eTagRef.current = embed.eTag;
-        const banner = formatUpdatedBanner(meta);
         setState((prev) => ({
           ...prev,
           embedUrl: embed.getUrl,
-          webUrl: embed.webUrl,
+          webUrl: embed.webUrl || prev.webUrl,
           officeProtocolUri: embed.officeProtocolUri ?? prev.officeProtocolUri,
           driveId: embed.driveId,
           itemId: embed.itemId,
           eTag: embed.eTag,
-          updatedBanner: banner,
+          updatedBanner: showBanner(formatUpdatedBanner(meta)),
           loading: false,
           error: false,
         }));
-        if (bannerTimerRef.current != null) {
-          clearTimeout(bannerTimerRef.current);
+        if (scheduleFollowUp) {
+          followUpRef.current = setTimeout(() => {
+            void run(false);
+          }, FINISH_FOLLOW_UP_MS);
         }
-        bannerTimerRef.current = setTimeout(() => {
-          setState((prev) => ({ ...prev, updatedBanner: null }));
-        }, UPDATED_BANNER_MS);
       } catch (error) {
-        logger.warn('[Documents] OneDrive eTag poll failed', error);
+        logger.warn('[Documents] OneDrive eTag check failed', error);
       }
     };
 
-    timer = setInterval(() => {
-      void poll();
-    }, META_POLL_MS);
+    void run(check.reason === 'finish');
 
     return () => {
       cancelled = true;
-      if (timer) {
-        clearInterval(timer);
+      if (followUpRef.current) {
+        clearTimeout(followUpRef.current);
+        followUpRef.current = null;
       }
     };
-  }, [doc?.oneDriveUrl, state.kind, state.embedUrl]);
+  }, [check, doc?.oneDriveUrl, kind]);
 
   return { ...state, refresh };
 }

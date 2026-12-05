@@ -120,7 +120,9 @@ describe('OneDrive Office embed helpers', () => {
     expect(officeDesktopProtocolUri('pptx', 'https://x/a.pptx')).toBe(
       'ms-powerpoint:ofe|u|https://x/a.pptx',
     );
-    expect(officeDesktopProtocolUri('docx', 'https://x/a.docx')).toBe('ms-word:ofe|u|https://x/a.docx');
+    expect(officeDesktopProtocolUri('docx', 'https://x/a.docx')).toBe(
+      'ms-word:ofe|u|https://x/a.docx',
+    );
     expect(officeDesktopProtocolUri('xlsx', 'https://x/a.xlsx')).toBe(
       'ms-excel:ofe|u|https://x/a.xlsx',
     );
@@ -136,6 +138,8 @@ describe('OneDrive Office embed helpers', () => {
           name: FILE_NAME,
           eTag: '"etag-1"',
           webUrl: 'https://coverseal-my.sharepoint.com/:p:/r/file.pptx',
+          webDavUrl:
+            'https://coverseal-my.sharepoint.com/personal/x/Documents/Exports IA/rôle clé (v2).pptx',
           parentReference: { driveId: 'drive-1' },
         });
       }
@@ -159,7 +163,7 @@ describe('OneDrive Office embed helpers', () => {
     expect(embed.itemId).toBe('item-1');
     expect(embed.eTag).toBe('"etag-1"');
     expect(embed.officeProtocolUri).toBe(
-      'ms-powerpoint:ofe|u|https://coverseal-my.sharepoint.com/:p:/r/file.pptx',
+      'ms-powerpoint:ofe|u|https://coverseal-my.sharepoint.com/personal/x/Documents/Exports%20IA/r%C3%B4le%20cl%C3%A9%20(v2).pptx',
     );
     expect(calls.some((c) => c.url.endsWith('/preview') && c.method === 'POST')).toBe(true);
   });

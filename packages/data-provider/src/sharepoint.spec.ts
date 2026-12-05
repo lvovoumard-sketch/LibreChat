@@ -1,5 +1,6 @@
 import {
   didOneDriveEtagChange,
+  directOfficeFileUrl,
   officeDesktopProtocolUri,
   protectSharePointMarkdownLinks,
   sharePointLinksInMarkdown,
@@ -80,5 +81,62 @@ describe('OneDrive embed helpers', () => {
       'ms-excel:ofe|u|https://tenant.sharepoint.com/x.xlsx',
     );
     expect(officeDesktopProtocolUri('pdf', 'https://tenant.sharepoint.com/x.pdf')).toBeNull();
+  });
+
+  it('rebuilds a direct file address from the site and parent path', () => {
+    const name = 'rôle clé (v2).xlsx';
+    expect(
+      directOfficeFileUrl({
+        webDavUrl:
+          'https://coverseal-my.sharepoint.com/personal/x/Documents/Exports IA/rôle clé (v2).xlsx',
+        name,
+        parentPath: '/drives/abc/root:/ignored',
+        siteUrl: 'https://coverseal-my.sharepoint.com/personal/x',
+      }),
+    ).toBe(
+      'https://coverseal-my.sharepoint.com/personal/x/Documents/Exports IA/rôle clé (v2).xlsx',
+    );
+    expect(
+      directOfficeFileUrl({
+        name,
+        parentPath: '/drives/abc/root:/Documents/Exports IA',
+        siteUrl: 'https://coverseal-my.sharepoint.com/personal/x',
+      }),
+    ).toBe(
+      'https://coverseal-my.sharepoint.com/personal/x/Documents/Exports IA/rôle clé (v2).xlsx',
+    );
+    expect(
+      officeDesktopProtocolUri(
+        'xlsx',
+        directOfficeFileUrl({
+          name,
+          parentPath: '/drives/abc/root:/Documents/Exports IA',
+          siteUrl: 'https://coverseal-my.sharepoint.com/personal/x/',
+        }),
+      ),
+    ).toBe(
+      'ms-excel:ofe|u|https://coverseal-my.sharepoint.com/personal/x/Documents/Exports%20IA/r%C3%B4le%20cl%C3%A9%20(v2).xlsx',
+    );
+    expect(
+      directOfficeFileUrl({
+        name,
+        parentPath: '',
+        siteUrl: 'https://coverseal-my.sharepoint.com/personal/x',
+      }),
+    ).toBeNull();
+  });
+
+  it('encodes spaces and accents in a direct file URL and keeps parentheses', () => {
+    const file =
+      'https://coverseal-my.sharepoint.com/personal/x/Documents/Exports IA/rôle clé (v2).xlsx';
+    expect(officeDesktopProtocolUri('xlsx', file)).toBe(
+      'ms-excel:ofe|u|https://coverseal-my.sharepoint.com/personal/x/Documents/Exports%20IA/r%C3%B4le%20cl%C3%A9%20(v2).xlsx',
+    );
+    expect(officeDesktopProtocolUri('docx', file.replace(/\.xlsx$/, '.docx'))).toContain(
+      'ms-word:ofe|u|',
+    );
+    expect(officeDesktopProtocolUri('pptx', file.replace(/\.xlsx$/, '.pptx'))).toContain(
+      'ms-powerpoint:ofe|u|',
+    );
   });
 });
