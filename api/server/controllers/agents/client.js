@@ -249,9 +249,32 @@ const {
   isAgentsEndpoint,
   isEphemeralAgentId,
   removeNullishValues,
+  stripDecisionMarkers,
   stripLangChainTroubleshootingUrl,
   DEFAULT_MEMORY_MAX_INPUT_TOKENS,
 } = require('librechat-data-provider');
+
+/** Title generation must never see `[[decision]]` markers from the assistant reply. */
+function stripDecisionMarkersFromContentParts(parts) {
+  if (!Array.isArray(parts) || parts.length === 0) {
+    return parts ?? [];
+  }
+  return parts.map((part) => {
+    if (!part || part.type !== ContentTypes.TEXT) {
+      return part;
+    }
+    if (typeof part.text === 'string') {
+      return { ...part, text: stripDecisionMarkers(part.text) };
+    }
+    if (part.text && typeof part.text === 'object' && typeof part.text.value === 'string') {
+      return {
+        ...part,
+        text: { ...part.text, value: stripDecisionMarkers(part.text.value) },
+      };
+    }
+    return part;
+  });
+}
 const { filterFilesByAgentAccess } = require('~/server/services/Files/permissions');
 const { encodeAndFormat } = require('~/server/services/Files/images/encode');
 const { createContextHandlers } = require('~/app/clients/prompts');
@@ -6374,11 +6397,14 @@ class AgentClient extends BaseClient {
 
     try {
       await requirePrivateTextAdmission(req, abortController.signal);
+      const titleContentParts = immediate
+        ? []
+        : stripDecisionMarkersFromContentParts(this.contentParts);
       const titleResult = await this.run.generateTitle({
         provider,
         clientOptions,
         inputText: text,
-        contentParts: immediate ? [] : this.contentParts,
+        contentParts: titleContentParts,
         titleMethod: titleConfig.titleMethod,
         titlePrompt: titleConfig.titlePrompt,
         titlePromptTemplate: titleConfig.titlePromptTemplate,

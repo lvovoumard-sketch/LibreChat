@@ -1,7 +1,7 @@
 import { memo, Suspense, useMemo } from 'react';
 import { Thinking } from '@librechat/chat/components';
 import { Alert, DelayedRender } from '@librechat/client';
-import { Constants, parseThinkingContent } from 'librechat-data-provider';
+import { Constants, parseDecisionMarker, parseThinkingContent } from 'librechat-data-provider';
 import {
   EmptyText,
   CollapsibleText,
@@ -15,6 +15,7 @@ import { useMessagePartsHost } from '~/Providers/MessagePartsHostContext';
 import useSmoothStreaming from '~/hooks/Messages/useSmoothStreaming';
 import Error from '~/components/Messages/Content/Error';
 import { useLocalize, useOnline } from '~/hooks';
+import DecisionActions from './DecisionActions';
 import MarkdownLite from './MarkdownLite';
 import MessageCost from './MessageCost';
 import EditMessage from './EditMessage';
@@ -107,15 +108,24 @@ export const DisplayMessage = ({ text, isCreatedByUser, message, showCursor }: T
     [showCursor, isSubmitting, smoothStreaming, isCreatedByUser],
   );
 
+  const displayText = useMemo(() => {
+    if (isCreatedByUser) {
+      return text;
+    }
+    return parseDecisionMarker(text, {
+      streaming: isSubmitting && isLatestMessage,
+    }).cleanText;
+  }, [isCreatedByUser, isLatestMessage, isSubmitting, text]);
+
   const content = useMemo(() => {
     if (!isCreatedByUser) {
-      return <Markdown content={text} isLatestMessage={isLatestMessage} />;
+      return <Markdown content={displayText} isLatestMessage={isLatestMessage} />;
     }
     if (enableUserMsgMarkdown) {
-      return <MarkdownLite content={text} />;
+      return <MarkdownLite content={displayText} />;
     }
-    return <>{text}</>;
-  }, [isCreatedByUser, enableUserMsgMarkdown, text, isLatestMessage]);
+    return <>{displayText}</>;
+  }, [isCreatedByUser, enableUserMsgMarkdown, displayText, isLatestMessage]);
 
   return (
     <Container message={message}>
@@ -124,7 +134,7 @@ export const DisplayMessage = ({ text, isCreatedByUser, message, showCursor }: T
           className={cn(
             'markdown prose message-content light w-full break-words',
             isSubmitting && 'submitting',
-            showCursorState && text.length > 0 && 'result-streaming',
+            showCursorState && displayText.length > 0 && 'result-streaming',
             isCreatedByUser && !enableUserMsgMarkdown && 'whitespace-pre-wrap',
             'text-text-primary',
           )}
@@ -133,6 +143,16 @@ export const DisplayMessage = ({ text, isCreatedByUser, message, showCursor }: T
         </div>
       </CollapsibleText>
       {isCreatedByUser && message ? <MessageCost message={message} /> : null}
+      {!isCreatedByUser && message ? (
+        <DecisionActions
+          messageId={message.messageId}
+          text={text}
+          content={message.content}
+          isLatestMessage={isLatestMessage}
+          isSubmitting={isSubmitting}
+          isCreatedByUser={false}
+        />
+      ) : null}
     </Container>
   );
 };

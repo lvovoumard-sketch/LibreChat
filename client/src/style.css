@@ -1454,6 +1454,11 @@ html {
 
 /* Documents panel marker. Theme CSS clears its surface; motion duration is the
    open / close / reduced-motion state on data-motion. */
+/* Marker for liquid-glass decision buttons under agent proposals. */
+@utility cs-decision-actions {
+  font-family: inherit;
+}
+
 @utility cs-documents-panel {
   transition-duration: 320ms;
 }

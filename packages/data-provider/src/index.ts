@@ -122,6 +122,7 @@ export * from './types/channelRuns';
 
 export * from './codeSetup';
 export * from './cost';
+export * from './decision';
 export * from './sharepoint';
 
 export * from './agents/references';

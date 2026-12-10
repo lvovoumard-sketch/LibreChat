@@ -545,3 +545,13 @@ html:not(.high-contrast) .cs-docx-host section.docx {
   background: transparent !important;
   box-shadow: none !important;
 }
+
+/* COVERSEAL: Decision action buttons under agent proposals. */
+html:not(.high-contrast) .cs-decision-actions button {
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+}
+
+html:not(.high-contrast) .cs-decision-actions button:disabled {
+  opacity: 0.72;
+}

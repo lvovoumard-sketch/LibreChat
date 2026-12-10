@@ -22,6 +22,7 @@ import {
   isImageVisionTool,
   hasToolCallPreview,
   getToolCallPreviewRevision,
+  parseDecisionMarker,
 } from 'librechat-data-provider';
 import type {
   ToolRenderer,
@@ -610,14 +611,17 @@ const renderers: PartRenderers = {
       </>
     ),
     [ContentTypes.TEXT]: ({ part, isLast, showCursor, isCreatedByUser }) => {
-      const text = typeof part.text === 'string' ? part.text : part.text?.value;
+      const rawText = typeof part.text === 'string' ? part.text : part.text?.value;
 
-      if (typeof text !== 'string') {
+      if (typeof rawText !== 'string') {
         return null;
       }
-      if (part.tool_call_ids != null && !text) {
+      if (part.tool_call_ids != null && !rawText) {
         return null;
       }
+      const text = isCreatedByUser
+        ? rawText
+        : parseDecisionMarker(rawText, { streaming: Boolean(showCursor) }).cleanText;
       /** Handle whitespace-only text to avoid layout shift */
       if (text.length > 0 && /^\s*$/.test(text)) {
         /** Show placeholder for whitespace-only last part during streaming */

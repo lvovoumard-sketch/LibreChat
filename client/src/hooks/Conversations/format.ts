@@ -1,5 +1,10 @@
 import { getActivityLabelPart, getActivityLabelText } from '@librechat/chat';
-import { ContentTypes, ToolCallTypes, stripOpaqueReasoning } from 'librechat-data-provider';
+import {
+  ContentTypes,
+  ToolCallTypes,
+  stripDecisionMarkers,
+  stripOpaqueReasoning,
+} from 'librechat-data-provider';
 import type { TMessage, TMessageContentParts } from 'librechat-data-provider';
 import type { LocalizeFunction } from '~/common';
 
@@ -127,7 +132,7 @@ export function formatMessageContent({
   }
 
   if (content.type === ContentTypes.TEXT) {
-    const text = getTextValue(content.text);
+    const text = stripDecisionMarkers(getTextValue(content.text));
     if (text.trim().length === 0) {
       return [];
     }
@@ -144,7 +149,7 @@ export function formatMessageContent({
   }
 
   if (content.type === ContentTypes.TEXT_DELTA) {
-    const text = getTextValue(content.text_delta ?? content.text);
+    const text = stripDecisionMarkers(getTextValue(content.text_delta ?? content.text));
     if (text.trim().length === 0) {
       return [];
     }
@@ -233,7 +238,7 @@ export function formatMessageText({
   };
 
   if (!message.content) {
-    return formatText(message.sender || '', message.text || '');
+    return formatText(message.sender || '', stripDecisionMarkers(message.text || ''));
   }
 
   return message.content

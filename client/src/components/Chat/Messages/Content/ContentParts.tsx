@@ -56,6 +56,7 @@ import { AGENT_STYLE_TOOLS } from './Parts/OpenAIImageGen';
 import ActivityPhaseGroup from './ActivityPhaseGroup';
 import EditContentParts from './EditContentParts';
 import ApprovalProvider from './ApprovalContext';
+import DecisionActions from './DecisionActions';
 import Sources from '~/components/Web/Sources';
 import ToolCallGroup from './ToolCallGroup';
 import { blocksLiveFold } from './live';
@@ -1744,6 +1745,15 @@ const ContentParts = memo(function ContentParts(props: ContentPartsProps) {
                   </SoleToolContext.Provider>
                 </MCPAppSuppressionContext.Provider>
               )}
+              {!props.isCreatedByUser && !props.edit ? (
+                <DecisionActions
+                  messageId={messageId}
+                  content={props.content}
+                  isLatestMessage={isLatestMessage}
+                  isSubmitting={isSubmitting}
+                  isCreatedByUser={false}
+                />
+              ) : null}
             </SubagentAttachmentsContext.Provider>
           </ToolDisclosureContext.Provider>
         </ReasoningDisclosureContext.Provider>
