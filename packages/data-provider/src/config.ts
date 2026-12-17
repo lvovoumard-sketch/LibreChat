@@ -4148,6 +4148,8 @@ export type TStartupConfig = {
   helpAndFaqURL: string;
   /** Admin panel link, only present for users with admin access */
   adminPanelURL?: string;
+  /** True when the signed-in user holds `access:admin` (gates in-app admin Settings pages). */
+  accessAdmin?: boolean;
   customFooter?: string;
   modelSpecs?: TSpecsConfig;
   projects?: TChatProjectsConfig;

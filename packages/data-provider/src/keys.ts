@@ -119,6 +119,10 @@ export enum QueryKeys {
   skillStates = 'skillStates',
   /* General user favorites */
   favorites = 'favorites',
+  /* Create menu (+ Créer) */
+  createMenu = 'createMenu',
+  adminCreateMenu = 'adminCreateMenu',
+  adminCreateMenuGroups = 'adminCreateMenuGroups',
   /* Scheduled chats */
   schedules = 'schedules',
   scheduleMCPConsent = 'scheduleMCPConsent',
@@ -228,6 +232,10 @@ export enum MutationKeys {
   createSchedule = 'createSchedule',
   updateSchedule = 'updateSchedule',
   deleteSchedule = 'deleteSchedule',
+  createCreateMenuItem = 'createCreateMenuItem',
+  updateCreateMenuItem = 'updateCreateMenuItem',
+  deleteCreateMenuItem = 'deleteCreateMenuItem',
+  reorderCreateMenuItems = 'reorderCreateMenuItems',
   runSchedule = 'runSchedule',
   confirmScheduleMCPConsent = 'confirmScheduleMCPConsent',
   revokeScheduleMCPConsent = 'revokeScheduleMCPConsent',

@@ -34,6 +34,7 @@ import { toggleControl, ThemeSetting, LangSetting } from './controls';
 import BackupCodesItem from '../SettingsTabs/Account/BackupCodesItem';
 import UiScaleSelector from '../SettingsTabs/General/UiScaleSelector';
 import { sessionRailAutoOpen } from '~/components/Chat/Session/state';
+import CreateMenuAdmin from '../SettingsTabs/General/CreateMenuAdmin';
 import FontSizeSelector from '../SettingsTabs/Chat/FontSizeSelector';
 import ChatTitleInTab from '../SettingsTabs/General/ChatTitleInTab';
 import AdvancedPrompts from '../SettingsTabs/Chat/AdvancedPrompts';
@@ -295,6 +296,15 @@ export const registry: SettingEntry[] = [
     keywords: ['admin', 'panel', 'dashboard'],
     Component: AdminPanel,
     show: (ctx) => ctx.adminPanelURL !== '',
+  },
+  {
+    id: 'createMenuAdmin',
+    tab: GENERAL,
+    section: 'admin',
+    labelKey: 'com_ui_create_menu_admin_title',
+    keywords: ['create', 'menu', 'creer', 'admin'],
+    Component: CreateMenuAdmin,
+    show: (ctx) => ctx.accessAdmin === true,
   },
 
   // Chat · Sending

@@ -642,6 +642,14 @@ export const conversationTraceRecord = (
     { message: messageId, ...(sourceId ? { source: sourceId } : {}) },
   ).toString()}`;
 
+/* Create menu (user-visible items + admin CRUD) */
+export const createMenu = () => `${BASE_URL}/api/create-menu`;
+export const adminCreateMenu = () => `${BASE_URL}/api/admin/create-menu`;
+export const adminCreateMenuItem = (id: string) => `${adminCreateMenu()}/${encodeURIComponent(id)}`;
+export const adminCreateMenuGroups = (params: { search?: string } = {}) =>
+  `${adminCreateMenu()}/groups${buildQuery(params)}`;
+export const adminCreateMenuReorder = () => `${adminCreateMenu()}/reorder`;
+
 export const adminSkillsSync = () => `${BASE_URL}/api/admin/skills/sync`;
 export const adminSkillsSyncStatus = () => `${adminSkillsSync()}/status`;
 export const adminSkillsSyncRun = () => `${adminSkillsSync()}/run`;

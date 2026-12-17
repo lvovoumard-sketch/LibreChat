@@ -1,4 +1,5 @@
 export * from './principal';
+export * from './createMenuVisibility';
 export * from './string';
 export * from './search';
 export * from './tempChatRetention';

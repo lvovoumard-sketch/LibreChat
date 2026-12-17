@@ -46,6 +46,7 @@ export * from './aclEntry';
 export * from './systemGrant';
 export * from './auditLog';
 export * from './group';
+export * from './createMenuItem';
 /* Config */
 export * from './config';
 /* Admin */

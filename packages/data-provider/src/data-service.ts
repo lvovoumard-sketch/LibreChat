@@ -53,6 +53,7 @@ import { uploadEventStream } from './upload';
 import * as mcp from './types/mcpServers';
 import * as qt from './types/queuedTurns';
 import * as sch from './types/schedules';
+import * as cm from './types/createMenu';
 import * as a from './types/assistants';
 import * as m from './types/mutations';
 import * as ag from './types/agents';
@@ -1817,6 +1818,44 @@ export function listSkills(params?: sk.TSkillListRequest): Promise<sk.TSkillList
 
 export function getSchedules(): Promise<sch.TSchedulesResponse> {
   return request.get(endpoints.schedules());
+}
+
+/* Create menu */
+export function getCreateMenu(): Promise<cm.TCreateMenuListResponse> {
+  return request.get(endpoints.createMenu());
+}
+
+export function getAdminCreateMenu(): Promise<cm.TCreateMenuListResponse> {
+  return request.get(endpoints.adminCreateMenu());
+}
+
+export function getAdminCreateMenuGroups(params?: {
+  search?: string;
+}): Promise<cm.TCreateMenuGroupsResponse> {
+  return request.get(endpoints.adminCreateMenuGroups(params ?? {}));
+}
+
+export function createCreateMenuItem(
+  payload: cm.TCreateMenuItemPayload,
+): Promise<{ item: cm.TCreateMenuItem }> {
+  return request.post(endpoints.adminCreateMenu(), payload);
+}
+
+export function updateCreateMenuItem(
+  id: string,
+  payload: cm.TUpdateCreateMenuItemPayload,
+): Promise<{ item: cm.TCreateMenuItem }> {
+  return request.patch(endpoints.adminCreateMenuItem(id), payload);
+}
+
+export function deleteCreateMenuItem(id: string): Promise<{ ok: boolean; id: string }> {
+  return request.delete(endpoints.adminCreateMenuItem(id));
+}
+
+export function reorderCreateMenuItems(
+  payload: cm.TCreateMenuReorderPayload,
+): Promise<cm.TCreateMenuListResponse> {
+  return request.post(endpoints.adminCreateMenuReorder(), payload);
 }
 
 export async function enqueueAgentQueuedTurn(

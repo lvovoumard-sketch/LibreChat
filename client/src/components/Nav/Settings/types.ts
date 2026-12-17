@@ -65,6 +65,8 @@ export interface SettingsContextValue {
   langfuseConnectionAccess: boolean;
   langfusePromptSyncAccess?: boolean;
   adminPanelURL: string;
+  /** True when the signed-in user holds ACCESS_ADMIN. */
+  accessAdmin: boolean;
   replyTabBadgeAllowed: boolean;
   replyNotificationsAllowed: boolean;
   replyNotificationSoundAllowed: boolean;

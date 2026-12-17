@@ -38,6 +38,7 @@ export function useSettingsContext(): SettingsContextValue {
   const langfuseConnectionAccess = startupConfig?.langfuseConnectionAccess === true;
   const langfusePromptSyncAccess = startupConfig?.langfusePromptSyncAccess === true;
   const adminPanelURL = startupConfig?.adminPanelURL ?? '';
+  const accessAdmin = startupConfig?.accessAdmin === true;
   const isLocalProvider = user?.provider === 'local';
   const emailEnabled = startupConfig?.emailEnabled === true;
   const allowEmailChange = startupConfig?.allowEmailChange === true;
@@ -105,6 +106,7 @@ export function useSettingsContext(): SettingsContextValue {
       langfuseConnectionAccess,
       langfusePromptSyncAccess,
       adminPanelURL,
+      accessAdmin,
       replyTabBadgeAllowed,
       replyNotificationsAllowed,
       replyNotificationSoundAllowed,
@@ -135,6 +137,7 @@ export function useSettingsContext(): SettingsContextValue {
       langfuseConnectionAccess,
       langfusePromptSyncAccess,
       adminPanelURL,
+      accessAdmin,
       replyTabBadgeAllowed,
       replyNotificationsAllowed,
       replyNotificationSoundAllowed,

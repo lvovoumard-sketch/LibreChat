@@ -49,6 +49,7 @@ export * from './types/mcpServers';
 export * from './types/mutations';
 export * from './types/queries';
 export * from './types/schedules';
+export * from './types/createMenu';
 export * from './cadence';
 export * from './types/skills';
 export * from './types/runs';

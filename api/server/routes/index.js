@@ -12,6 +12,8 @@ const adminRoles = require('./admin/roles');
 const adminSkills = require('./admin/skills');
 const adminUsers = require('./admin/users');
 const adminAuditLog = require('./admin/audit');
+const adminCreateMenu = require('./admin/createMenu');
+const createMenu = require('./createMenu');
 const endpoints = require('./endpoints');
 const staticRoute = require('./static');
 const messages = require('./messages');
@@ -63,6 +65,8 @@ module.exports = {
   adminSkills,
   adminUsers,
   adminAuditLog,
+  adminCreateMenu,
+  createMenu,
   keys,
   apiKeys,
   user,
