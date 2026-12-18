@@ -7,14 +7,45 @@ function toObjectId(id: string | Types.ObjectId): Types.ObjectId {
   return typeof id === 'string' ? new Types.ObjectId(id) : id;
 }
 
-export function createCreateMenuItemMethods(mongoose: typeof import('mongoose')) {
+export type CreateMenuItemMethods = {
+  listAllCreateMenuItems: (session?: ClientSession) => Promise<ICreateMenuItem[]>;
+  listVisibleCreateMenuItems: (
+    userGroupIds: ReadonlySet<string> | readonly string[],
+    session?: ClientSession,
+  ) => Promise<ICreateMenuItem[]>;
+  findCreateMenuItemById: (
+    id: string | Types.ObjectId,
+    session?: ClientSession,
+  ) => Promise<ICreateMenuItem | null>;
+  createCreateMenuItem: (
+    data: CreateMenuItemInput & { createdBy?: string | Types.ObjectId },
+    session?: ClientSession,
+  ) => Promise<ICreateMenuItem>;
+  updateCreateMenuItem: (
+    id: string | Types.ObjectId,
+    data: Partial<CreateMenuItemInput>,
+    session?: ClientSession,
+  ) => Promise<ICreateMenuItem | null>;
+  deleteCreateMenuItem: (
+    id: string | Types.ObjectId,
+    session?: ClientSession,
+  ) => Promise<ICreateMenuItem | null>;
+  reorderCreateMenuItems: (
+    orderedIds: string[],
+    session?: ClientSession,
+  ) => Promise<ICreateMenuItem[]>;
+};
+
+export function createCreateMenuItemMethods(
+  mongoose: typeof import('mongoose'),
+): CreateMenuItemMethods {
   async function listAllCreateMenuItems(session?: ClientSession): Promise<ICreateMenuItem[]> {
     const CreateMenuItem = mongoose.models.CreateMenuItem as Model<ICreateMenuItem>;
     const query = CreateMenuItem.find({}).sort({ ordre: 1, createdAt: 1 });
     if (session) {
       query.session(session);
     }
-    return (await query.lean()) as ICreateMenuItem[];
+    return (await query.lean()) as unknown as ICreateMenuItem[];
   }
 
   async function listVisibleCreateMenuItems(
@@ -26,7 +57,7 @@ export function createCreateMenuItemMethods(mongoose: typeof import('mongoose'))
     if (session) {
       query.session(session);
     }
-    const items = (await query.lean()) as ICreateMenuItem[];
+    const items = (await query.lean()) as unknown as ICreateMenuItem[];
     return items.filter((item) => isCreateMenuItemVisible(item, userGroupIds));
   }
 
@@ -39,7 +70,7 @@ export function createCreateMenuItemMethods(mongoose: typeof import('mongoose'))
     if (session) {
       query.session(session);
     }
-    return (await query.lean()) as ICreateMenuItem | null;
+    return (await query.lean()) as unknown as ICreateMenuItem | null;
   }
 
   async function createCreateMenuItem(
@@ -116,7 +147,7 @@ export function createCreateMenuItemMethods(mongoose: typeof import('mongoose'))
     if (session) {
       query.session(session);
     }
-    return (await query.lean()) as ICreateMenuItem | null;
+    return (await query.lean()) as unknown as ICreateMenuItem | null;
   }
 
   async function deleteCreateMenuItem(
@@ -128,7 +159,7 @@ export function createCreateMenuItemMethods(mongoose: typeof import('mongoose'))
     if (session) {
       query.session(session);
     }
-    return (await query.lean()) as ICreateMenuItem | null;
+    return (await query.lean()) as unknown as ICreateMenuItem | null;
   }
 
   async function reorderCreateMenuItems(
@@ -158,8 +189,3 @@ export function createCreateMenuItemMethods(mongoose: typeof import('mongoose'))
     reorderCreateMenuItems,
   };
 }
-
-export type CreateMenuItemMethods = ReturnType<typeof createCreateMenuItemMethods>;
-
-/** Re-export for callers that only need the pure rule. */
-export { isCreateMenuItemVisible };

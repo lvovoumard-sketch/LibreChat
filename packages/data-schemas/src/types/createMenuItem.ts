@@ -1,7 +1,11 @@
 import type { Document, Types } from 'mongoose';
 
-export const CREATE_MENU_ITEM_TYPES = ['lien', 'agent', 'prompt'] as const;
-export type CreateMenuItemType = (typeof CREATE_MENU_ITEM_TYPES)[number];
+export type CreateMenuItemType = 'lien' | 'agent' | 'prompt';
+export const CREATE_MENU_ITEM_TYPES: readonly CreateMenuItemType[] = [
+  'lien',
+  'agent',
+  'prompt',
+];
 
 export interface ICreateMenuItem extends Document {
   _id: Types.ObjectId;

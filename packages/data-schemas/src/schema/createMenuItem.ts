@@ -78,4 +78,5 @@ const createMenuItemSchema: Schema<ICreateMenuItem> = new Schema<ICreateMenuItem
 
 createMenuItemSchema.index({ actif: 1, ordre: 1 });
 
-export default createMenuItemSchema;
+const createMenuItemSchemaExport: Schema<ICreateMenuItem> = createMenuItemSchema;
+export default createMenuItemSchemaExport;

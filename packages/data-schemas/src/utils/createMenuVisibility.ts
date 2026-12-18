@@ -25,8 +25,10 @@ export function isCreateMenuItemVisible(
     return false;
   }
 
-  const groupSet =
-    userGroupIds instanceof Set ? userGroupIds : new Set(userGroupIds.map((id) => String(id)));
+  const groupSet: Set<string> =
+    userGroupIds instanceof Set
+      ? new Set(userGroupIds)
+      : new Set(Array.from(userGroupIds, (id: string) => String(id)));
 
   for (const group of groupes) {
     if (group == null) {
