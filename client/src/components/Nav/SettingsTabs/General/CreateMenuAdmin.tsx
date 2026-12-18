@@ -28,9 +28,8 @@ const EMPTY_FORM: TCreateMenuItemPayload = {
   type: 'lien',
   cible: '',
   nouvelOnglet: true,
-  // Visible under "+" only when actif; default on so new items appear after save.
-  actif: true,
-  pourTous: true,
+  actif: false,
+  pourTous: false,
   groupes: [],
 };
 
@@ -202,10 +201,7 @@ export default function CreateMenuAdmin() {
           {items.map((item, index) => (
             <li
               key={item.id}
-              className={cn(
-                'border-border-light bg-surface-primary flex items-start gap-2 rounded-xl border p-3',
-                !item.actif && 'opacity-60',
-              )}
+              className="border-border-light bg-surface-primary flex items-start gap-2 rounded-xl border p-3"
             >
               <div className="flex flex-col gap-1">
                 <Button
@@ -231,12 +227,7 @@ export default function CreateMenuAdmin() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-text-primary truncate font-medium">{item.label}</div>
-                <div
-                  className={cn(
-                    'text-xs',
-                    item.actif ? 'text-text-secondary' : 'text-amber-600 dark:text-amber-400',
-                  )}
-                >
+                <div className="text-text-secondary text-xs">
                   {localize(
                     `com_ui_create_menu_type_${item.type}` as 'com_ui_create_menu_type_lien',
                   )}

@@ -852,7 +852,7 @@
   "com_ui_create": "Créer",
   "com_ui_create_menu_empty": "Aucun élément disponible pour le moment",
   "com_ui_create_menu_admin_title": "Menu Créer",
-  "com_ui_create_menu_admin_help": "Gérez les éléments affichés sous le bouton + Créer dans la barre latérale. Un élément n'apparaît que s'il est Actif, et soit Visible pour tous, soit limité à au moins un groupe.",
+  "com_ui_create_menu_admin_help": "Gérez les éléments affichés sous le bouton + Créer dans la barre latérale.",
   "com_ui_create_menu_admin_sync_note": "L'appartenance aux groupes est actualisée à la connexion. Un changement de groupe Entra ne s'applique qu'à la reconnexion suivante.",
   "com_ui_create_menu_admin_add": "Ajouter un élément",
   "com_ui_create_menu_admin_edit": "Modifier l'élément",

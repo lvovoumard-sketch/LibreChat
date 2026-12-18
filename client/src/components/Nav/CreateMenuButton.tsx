@@ -7,9 +7,11 @@ import { DropdownPopup, TooltipAnchor } from '@librechat/client';
 import { EModelEndpoint, type TCreateMenuItem } from 'librechat-data-provider';
 import type { MenuItemProps } from '@librechat/client';
 import type { LucideIcon } from 'lucide-react';
+import { useCreateMenuQuery, useGetEndpointsQuery } from '~/data-provider';
+import { useAssistantsMapContext } from '~/Providers';
+import useSelectMention from '~/hooks/Input/useSelectMention';
 import useDirection, { inlineSide } from '~/hooks/Nav/useDirection';
-import { useCreateMenuQuery } from '~/data-provider';
-import { useLocalize } from '~/hooks';
+import { useGetConversation, useLocalize, useNewConvo } from '~/hooks';
 import { cn } from '~/utils';
 
 function resolveLucideIcon(name?: string): LucideIcon {
@@ -34,6 +36,19 @@ export default function CreateMenuButton({ onNavigate, layout = 'icon' }: Create
   const createLabel = localize('com_ui_create');
   const isRow = layout === 'row';
 
+  const getConversation = useGetConversation(0);
+  const { newConversation } = useNewConvo();
+  const assistantsMap = useAssistantsMapContext();
+  const { data: endpointsConfig = {} } = useGetEndpointsQuery();
+  const { onSelectEndpoint } = useSelectMention({
+    modelSpecs: [],
+    assistantsMap,
+    endpointsConfig,
+    getConversation,
+    newConversation,
+    returnHandlers: true,
+  });
+
   const handleItem = useCallback(
     (item: TCreateMenuItem) => {
       if (item.type === 'lien') {
@@ -47,11 +62,10 @@ export default function CreateMenuButton({ onNavigate, layout = 'icon' }: Create
       }
 
       if (item.type === 'agent') {
-        const params = new URLSearchParams({
-          endpoint: EModelEndpoint.agents,
-          agent_id: item.cible,
-        });
-        navigate({ pathname: '/c/new', search: `?${params.toString()}` });
+        // Same path as sidebar favorites: switch conversation in-place.
+        // URL-only /c/new?agent_id=… is a no-op when already on /c/new (useQueryParams
+        // does not reset without a prompt).
+        onSelectEndpoint?.(EModelEndpoint.agents, { agent_id: item.cible });
         onNavigate?.();
         return;
       }
@@ -62,7 +76,7 @@ export default function CreateMenuButton({ onNavigate, layout = 'icon' }: Create
         onNavigate?.();
       }
     },
-    [navigate, onNavigate],
+    [navigate, onNavigate, onSelectEndpoint],
   );
 
   const items: MenuItemProps[] = useMemo(() => {
