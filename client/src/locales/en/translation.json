@@ -1796,7 +1796,7 @@
   "com_ui_create": "Create",
   "com_ui_create_menu_empty": "No items available yet",
   "com_ui_create_menu_admin_title": "Create menu",
-  "com_ui_create_menu_admin_help": "Manage the items shown under the + Create button in the sidebar.",
+  "com_ui_create_menu_admin_help": "Manage the items shown under the + Create button in the sidebar. An item only appears when it is Active, and either Visible to everyone or limited to at least one group.",
   "com_ui_create_menu_admin_sync_note": "Group membership is refreshed when a user signs in. An Entra group change applies on their next login.",
   "com_ui_create_menu_admin_add": "Add item",
   "com_ui_create_menu_admin_edit": "Edit item",
